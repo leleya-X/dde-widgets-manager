@@ -26,8 +26,9 @@
 DWIDGET_USE_NAMESPACE
 
 namespace {
-// 编辑层放在 LayerButtom：高于桌面图标画布/壁纸/小组件（LayerBackground），
-// 低于普通应用窗口（layer-shell 语义：background < buttom < normal < top < overlay），
+// 编辑层放在 LayerButtom：高于桌面图标画布/壁纸/点击穿透小组件（LayerBackground），
+// 与交互型小组件同层；进入编辑模式时先同步实例、再创建并显示编辑层，所以编辑层
+// 位于交互组件之上。它仍低于普通应用窗口（background < buttom < normal < top < overlay），
 // 因此编辑桌面时不会挡住正在使用的应用窗口。
 
 constexpr int ResizeLeft = 0x1;

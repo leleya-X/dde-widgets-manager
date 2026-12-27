@@ -2,6 +2,11 @@
 
 本帮助随 DDE 插件管理器和桌面小组件示例安装包一起提供。
 
+两个示例插件：
+
+- `org.example.dtkwidget` **时钟**：点击穿透、跟随系统主题、可在管理器设置。
+- `org.example.dtkcontrols` **控件演示**：亮暗模式开关、可展开面板、单选和复选演示。
+
 ## 1. 安装与打开管理器
 
 管理器以 deb 包分发：
@@ -52,14 +57,17 @@ dde-plugin-manager --edit    # 直接进入桌面小组件编辑模式
 示例安装包内提供：
 
 ```bash
-./install.sh              # 安装到用户目录
-./install.sh --system     # 安装到系统目录，需要 root
-./install.sh --help       # 查看安装帮助
-./uninstall.sh            # 卸载用户目录版本
-./uninstall.sh --system   # 卸载系统目录版本
+./install.sh                        # 安装当前安装包内的全部插件到用户目录
+./install.sh org.example.dtkcontrols  # 只安装指定插件
+./install.sh --system               # 安装到系统目录，需要 root
+./install.sh --help                 # 查看安装帮助
+./uninstall.sh                      # 卸载当前安装包内的全部插件
+./uninstall.sh --system             # 卸载系统目录版本
 ```
 
-安装完成后，插件不会自己出现在桌面：必须在管理器中把卡片拖到桌面创建实例。
+源码树中的 `./scripts/install.sh` 会安装仓库里的两个示例插件；每个可分发插件包装着
+一个插件，安装脚本默认只处理包内的插件。安装完成后，插件不会自己出现在桌面：
+必须在管理器中把卡片拖到桌面创建实例。
 
 ## 3. 桌面实例与编辑模式
 
@@ -141,21 +149,26 @@ dde-plugin-manager --edit    # 直接进入桌面小组件编辑模式
 
 ### QML 窗口
 
-插件以 `dde-shell -p <插件Id>` 启动。QML 根窗口应保持透明、点击穿透、不抢焦点，
-并在没有管理器实例参数时保持隐藏：
+插件以 `dde-shell -p <插件Id>` 启动，在没有管理器实例参数时应保持隐藏。
+QML 根窗口应保持透明；是否需要接收鼠标输入决定窗口标志和所在的层：
 
 ```qml
 import org.deepin.ds 1.0
 import org.deepin.dtk 1.0 as D
 
 Window {
-    flags: Qt.FramelessWindowHint
-         | Qt.WindowTransparentForInput
-         | Qt.WindowDoesNotAcceptFocus
+    // 交互型组件（按钮/开关/面板）：不要加 WindowTransparentForInput
+    flags: Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus
     color: "transparent"
     // ...
 }
 ```
+
+点击穿透组件（如时钟）可以加上 `Qt.WindowTransparentForInput` 并放在
+`DLayerShellWindow.LayerBackground`；需要点击的组件去掉该 flag，并使用
+`DLayerShellWindow.LayerButtom`（桌面图标之上、普通应用窗口之下）。两者都可以用
+`Qt.WindowDoesNotAcceptFocus` 避免抢焦点；确实需要键盘输入时再调整
+`DLayerShellWindow.keyboardInteractivity`。
 
 编辑、拖动、缩放都由管理器负责，插件 QML 不包含编辑逻辑。
 
@@ -204,7 +217,9 @@ visible: managerManaged
 ```
 
 要让拖动和缩放真正生效，QML 必须把状态文件中的 `width` / `height` 应用到窗口，
-并根据中心点更新层壳窗口位置。完整示例见 `org.example.dtkwidget/main.qml`。
+并根据中心点更新层壳窗口位置。完整示例见 `org.example.dtkwidget/main.qml`
+（点击穿透 + 设置页）和 `org.example.dtkcontrols/main.qml`
+（亮暗模式开关 + 可展开选项面板）。
 
 ### 设置页（settings.json）
 
