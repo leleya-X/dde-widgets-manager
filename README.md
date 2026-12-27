@@ -4,6 +4,9 @@
 前端完全复用剪切板的 MainWindow / ListView / ItemDelegate / ItemWidget / TipsWidget /
 IconButton 源码与交互，只把卡片内容换成**桌面插件预览图**与插件条目；**不管理 dde-shell 系统 applet**。
 
+完整的用户操作与插件构建帮助见 [HELP.md](HELP.md)；deb 安装后在
+`/usr/share/doc/dde-plugin-manager/HELP.md`，插件安装包内也附带同一份帮助。
+
 ## 与 dde-clipboard 的关系（源码复用清单）
 
 从 `https://gitee.com/deepin-community/dde-clipboard` 复制并改造：
@@ -13,7 +16,7 @@ IconButton 源码与交互，只把卡片内容换成**桌面插件预览图**�
 | `src/mainwindow.cpp/.h` | 原样复用：右侧全高毛玻璃面板、标题栏、提示条、列表、D-Bus Toggle/Show/Hide、失活隐藏、DRegionMonitor 点窗外隐藏、层壳定位；仅改标题/按钮文案、按钮行为（新插件安装）、模型类型 |
 | `src/listview.cpp/.h` | 复用：滚动/键盘切换/显示动画；去掉剪贴板拖拽 MIME 逻辑 |
 | `src/itemdelegate.cpp/.h` | 基本原样复用：`ItemWidget` 创建、尺寸 280×200+10、Tab 焦点切换 |
-| `src/itemwidget.cpp/.h` | 复用其 initUI 布局与 paintEvent 绘制（圆角 8、Base alpha 80/200、标题区 alpha 80）；数据绑定改为插件信息，卡片内容改为插件预览图，左上角为卸载按钮 |
+| `src/itemwidget.cpp/.h` | 复用其 initUI 布局与 paintEvent 绘制（圆角 8、Base alpha 80/200、标题区 alpha 80）；数据绑定改为插件信息，卡片内容改为插件预览图，右上角为卸载按钮 |
 | `src/tipswidget.cpp/.h`、`src/iconbutton.cpp/.h` | 原样复用，仅替换提示文案 |
 | `src/displaymanager/*`、`dbus/*.xml`、`src/constants.h` | 原样复用（屏幕/dock 几何、层壳边距常量） |
 | `src/pluginmodel.cpp/.h` | 由 `clipboardmodel` 改造：数据源从剪贴板历史替换为扫描 dde-shell 插件包目录 |
@@ -95,7 +98,7 @@ IconButton 源码与交互，只把卡片内容换成**桌面插件预览图**�
   覆盖后该插件正在运行的实例会用新 QML 重新拉起。没有插件时“新插件”按钮仍然显示。
   “新插件”文件选择器（以及后续提示框）关闭后，如果管理器没有重新获得焦点，
   主界面会自动隐藏。
-- **卸载组件**：每个卡片左上角有“卸载”按钮。按下后删除该插件的插件包以及桌面上
+- **卸载组件**：每个卡片右上角有“卸载”按钮。按下后删除该插件的插件包以及桌面上
   已摆放的所有实例。若该组件属于一个多组件包，会先弹出确认框，显示包名以及
   确认后还会一起删除的其它组件；确认后删除整个组件包记录、所有组件目录和所有
   相关桌面实例。没有组件包归属的插件直接卸载。只能卸载用户目录

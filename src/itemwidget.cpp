@@ -115,8 +115,8 @@ void ItemWidget::initUI()
     QWidget *titleWidget = new QWidget;
     QHBoxLayout *titleLayout = new QHBoxLayout(titleWidget);
     titleLayout->setSpacing(4);
-    // “卸载”按钮与卡片左上角齐平，不再受标题区的左侧内边距影响
-    titleLayout->setContentsMargins(0, 0, 10, 0);
+    // 标题文字保留左侧内边距，“卸载”按钮贴卡片右上角
+    titleLayout->setContentsMargins(10, 0, 0, 0);
 
     m_uninstallButton = new IconButton(tr("卸载"), titleWidget);
     m_uninstallButton->setBackOpacity(200);
@@ -124,8 +124,8 @@ void ItemWidget::initUI()
     m_uninstallButton->setCursor(Qt::PointingHandCursor);
     m_uninstallButton->setAttribute(Qt::WA_NoMousePropagation, true);
     m_uninstallButton->setToolTip(tr("卸载插件包及桌面上的小组件"));
-    titleLayout->addWidget(m_uninstallButton, 0, Qt::AlignTop | Qt::AlignLeft);
     titleLayout->addWidget(m_nameLabel, 1);
+    titleLayout->addWidget(m_uninstallButton, 0, Qt::AlignTop | Qt::AlignRight);
 
     titleWidget->setFixedHeight(ItemTitleHeight);
 
