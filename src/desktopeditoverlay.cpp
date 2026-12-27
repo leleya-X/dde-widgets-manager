@@ -224,6 +224,10 @@ void DesktopEditOverlay::updateChrome()
         label->raise();
 
         DIconButton *button = m_closeButtons.at(i);
+        // 关键：按钮现在是自适应尺寸，必须先把尺寸落到 sizeHint 再算位置。
+        // DIconButton 在 ShowToParent 时会 resize 到 sizeHint；如果这里读的是 show 前的
+        // 默认高度/宽度，删除一个实例重建 chrome 后剩余 X 的位置就会整体偏移。
+        button->resize(button->sizeHint());
         const int buttonMargin = button->height() / 4;
         int closeX = wr.x() + wr.width() - buttonMargin - button->width();
         int closeY = wr.y() + buttonMargin;
