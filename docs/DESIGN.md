@@ -34,6 +34,7 @@ deepin-community/dde-clipboard）源码后做最小改动：
 8. 编辑模式每个实例增加“配置<组件名>”入口，设置界面使用 DTK
    `DSettingsDialog`，读取插件目录 `settings.json`（DTK DSettings JSON），把值
    写入该实例状态文件的 `config` 嵌套对象；插件 QML 读取并应用。入口自身使用
-   与顶部“完成”工具条一致的独立顶层 `DBlurEffectWidget` 小窗口（同透明度/圆角/
-   模糊）；只改配置入口外框，内部仍是原来的 `DCommandLinkButton`，设置窗口直接
-   使用 DTK 标准对话框及标配控件，不自定义设置控件或替换其按钮文案
+   与右上角 X 按钮相同的编辑层子控件层级；外框只按顶部“完成”工具条的面板配色/
+   透明度/圆角绘制，不创建悬浮窗口、不开启窗口模糊。内部仍是原来的
+   `DCommandLinkButton`，设置窗口直接使用 DTK 标准对话框及标配控件，不自定义
+   设置控件或替换其按钮文案

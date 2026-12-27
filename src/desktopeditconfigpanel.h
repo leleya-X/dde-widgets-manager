@@ -4,49 +4,33 @@
 #ifndef DESKTOPEDITCONFIGPANEL_H
 #define DESKTOPEDITCONFIGPANEL_H
 
-#include <DBlurEffectWidget>
-#include <DPlatformWindowHandle>
-
-#include <QPoint>
-#include <QString>
-
-class QScreen;
+#include <QWidget>
 
 /*!
- * 编辑模式里每个“配置<组件名>”入口的独立小窗口。
+ * 编辑模式里“配置<组件名>”入口的外框。
  *
- * 这里复刻顶部“完成”工具条的框体：同样是单独的顶层 DBlurEffectWidget 小窗口，
- * 只模糊自身范围，不把全屏编辑层打开模糊。窗口内部仍然是原来的 DTK
- * DCommandLinkButton，不更换按钮类型/文字样式。每个面板使用自己的 layer-shell
- * scope，并通过 Top/Left margin 跟随对应小组件的位置。
+ * 它只是 DesktopEditOverlay 的一个普通子控件，和右上角 X 按钮处于同一层级，
+ * 不创建悬浮顶层窗口，不启用窗口级模糊。内部仍然是原来的 DTK
+ * DCommandLinkButton；外框仅按顶部“完成”工具条的 DBlurEffectWidget 面板
+ * 配色/透明度/圆角绘制，视觉上看起来一致。
  */
-class DesktopEditConfigPanel : public Dtk::Widget::DBlurEffectWidget
+class DesktopEditConfigPanel : public QWidget
 {
     Q_OBJECT
 public:
-    explicit DesktopEditConfigPanel(QScreen *screen,
-                                    const QString &text,
-                                    const QString &scopeId,
-                                    QWidget *parent = nullptr);
+    explicit DesktopEditConfigPanel(const QString &text, QWidget *parent = nullptr);
 
     void setPanelStyle(quint8 maskAlpha, int radius);
-    void setTargetPosition(const QPoint &position);
 
 Q_SIGNALS:
     void configureRequested();
 
-private:
-    void setupLayerShell();
-    void updateLayerShellMargins();
-    void applyStyle();
+protected:
+    void paintEvent(QPaintEvent *event) override;
 
-    QScreen *m_screen = nullptr;
-    QString m_scopeId;
-    QPoint m_targetPosition;
-    Dtk::Widget::DPlatformWindowHandle *m_windowHandle = nullptr;
+private:
     quint8 m_maskAlpha = 204;
     int m_radius = 0;
-    bool m_layerShellReady = false;
 };
 
 #endif // DESKTOPEDITCONFIGPANEL_H

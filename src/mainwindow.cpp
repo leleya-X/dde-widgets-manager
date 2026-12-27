@@ -1376,8 +1376,8 @@ void MainWindow::createEditOverlays()
         m_editOverlays.append(overlay);
     }
 
-    // 顶部“完成”确认条和每个组件的“配置”入口都使用与右侧管理器面板一致的
-    // DBlurEffectWidget 材质，全屏编辑层本身不参与模糊。
+    // 顶部“完成”确认条是独立的 DBlurEffectWidget 小窗口；“配置”入口是编辑层
+    // 子控件，只绘制同款面板外观，不参与窗口模糊，全屏编辑层本身不模糊。
     for (QScreen *screen : QGuiApplication::screens()) {
         auto *toolbar = new DesktopEditToolbar(screen);
         toolbar->setPanelStyle(static_cast<quint8>(maskAlpha), m_cornerRadius);

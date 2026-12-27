@@ -9,7 +9,6 @@
 #include <QDebug>
 #include <QFontMetrics>
 #include <QGuiApplication>
-#include <QHideEvent>
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QResizeEvent>
@@ -48,13 +47,6 @@ DesktopEditOverlay::DesktopEditOverlay(QScreen *screen, QWidget *parent)
     setupLayerShell();
 }
 
-DesktopEditOverlay::~DesktopEditOverlay()
-{
-    for (DesktopEditConfigPanel *panel : m_configPanels)
-        delete panel;
-    m_configPanels.clear();
-}
-
 void DesktopEditOverlay::setupLayerShell()
 {
     QWindow *handle = windowHandle();
@@ -90,7 +82,7 @@ void DesktopEditOverlay::rebuildChrome()
     }
     for (DesktopEditConfigPanel *panel : m_configPanels) {
         panel->hide();
-        delete panel;
+        panel->deleteLater();
     }
     m_closeButtons.clear();
     m_configPanels.clear();
@@ -106,20 +98,14 @@ void DesktopEditOverlay::rebuildChrome()
         });
         m_closeButtons.append(button);
 
-        // 每个实例的设置入口：框体是独立的顶层 DBlurEffectWidget 小窗口（与顶部
-        // “完成”工具条同材质），内部仍然使用原来的 DTK DCommandLinkButton
+        // 每个实例的设置入口：外框和 X 按钮一样是本编辑层的子控件，只模仿顶部
+        // “完成”工具条的面板外观；内部仍然使用原来的 DTK DCommandLinkButton
         const QString displayName = widget.name.isEmpty() ? widget.id : widget.name;
-        auto *configPanel = new DesktopEditConfigPanel(m_screen,
-                                                       tr("配置%1").arg(displayName),
-                                                       widget.id);
+        auto *configPanel = new DesktopEditConfigPanel(tr("配置%1").arg(displayName), this);
         configPanel->setPanelStyle(m_panelMaskAlpha, m_panelRadius);
         connect(configPanel, &DesktopEditConfigPanel::configureRequested, this,
                 [this, id = widget.id]() {
-            // 设置窗口是普通顶层窗口；配置框是 LayerOverlay 顶层面板，先隐藏，
-            // 避免它一直压在设置窗口上面；设置窗口关闭后再恢复显示。
-            setConfigPanelsSuppressed(true);
             Q_EMIT configureRequested(id);
-            setConfigPanelsSuppressed(false);
         });
         m_configPanels.append(configPanel);
     }
@@ -143,25 +129,12 @@ void DesktopEditOverlay::setPanelStyle(quint8 maskAlpha, int radius)
         panel->setPanelStyle(m_panelMaskAlpha, m_panelRadius);
 }
 
-void DesktopEditOverlay::setConfigPanelsSuppressed(bool suppressed)
-{
-    m_configPanelsSuppressed = suppressed;
-    updateChrome();
-}
-
 void DesktopEditOverlay::showEvent(QShowEvent *event)
 {
     if (m_screen)
         setGeometry(m_screen->geometry());
     QWidget::showEvent(event);
     updateChrome();
-}
-
-void DesktopEditOverlay::hideEvent(QHideEvent *event)
-{
-    for (DesktopEditConfigPanel *panel : m_configPanels)
-        panel->hide();
-    QWidget::hideEvent(event);
 }
 
 void DesktopEditOverlay::resizeEvent(QResizeEvent *event)
@@ -236,6 +209,7 @@ void DesktopEditOverlay::updateChrome()
         const QRect wr = localRect(m_widgets.at(i).rect);
 
         DesktopEditConfigPanel *configPanel = m_configPanels.at(i);
+        configPanel->resize(configPanel->sizeHint());
         const QSize configSize = configPanel->sizeHint();
         const int panelMargin = configPanel->fontMetrics().height() / 4;
 
@@ -252,14 +226,9 @@ void DesktopEditOverlay::updateChrome()
         configX = qBound(0, configX, qMax(0, width() - configSize.width()));
         configY = qBound(0, configY, qMax(0, height() - configSize.height()));
 
-        // 配置框和顶部“完成”工具条一样是独立的小顶层窗口；这里只设置它在当前
-        // 屏幕上的位置。设置窗口打开期间先隐藏，避免压在标准对话框上。
-        configPanel->setTargetPosition(QPoint(configX, configY));
-        if (!isVisible() || m_configPanelsSuppressed) {
-            configPanel->hide();
-        } else {
-            configPanel->show();
-        }
+        configPanel->move(configX, configY);
+        configPanel->show();
+        configPanel->raise();
 
         DIconButton *button = m_closeButtons.at(i);
         // 关键：按钮现在是自适应尺寸，必须先把尺寸落到 sizeHint 再算位置。
