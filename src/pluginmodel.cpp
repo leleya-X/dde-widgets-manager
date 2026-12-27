@@ -121,6 +121,8 @@ void PluginModel::reload()
             item->widgetDescription = plugin.value(QStringLiteral("Description")).toString();
             item->widgetWidth = qMax(1, plugin.value(QStringLiteral("Width")).toInt(300));
             item->widgetHeight = qMax(1, plugin.value(QStringLiteral("Height")).toInt(128));
+            item->widgetMinWidth = qMax(0, plugin.value(QStringLiteral("MinWidth")).toInt(0));
+            item->widgetMinHeight = qMax(0, plugin.value(QStringLiteral("MinHeight")).toInt(0));
             item->path = root.absoluteFilePath(sub);
             item->source = dir.startsWith(QDir::homePath()) ? QStringLiteral("user") : QStringLiteral("system");
             item->isRoot = (item->containmentType == QLatin1String("Panel") && item->parentId.isEmpty());

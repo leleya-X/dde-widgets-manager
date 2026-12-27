@@ -53,6 +53,9 @@ QString processArgument(const WidgetInstance &instance);
 // 原子地更新实例的 x/y（中心，逻辑像素），保留文件里其他字段
 bool writeCenter(const QString &stateFile, const QPointF &center);
 
+// 原子地更新实例的 x/y（中心）+ width/height，保留文件里其他字段
+bool writeGeometry(const QString &stateFile, const QRect &rect);
+
 // 读取/原子更新某个实例的 config 对象，保留位置等其他字段
 QJsonObject config(const QString &stateFile);
 bool writeConfig(const QString &stateFile, const QJsonObject &config);

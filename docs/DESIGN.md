@@ -38,3 +38,7 @@ deepin-community/dde-clipboard）源码后做最小改动：
    透明度/圆角绘制，不创建悬浮窗口、不开启窗口模糊。内部仍是原来的
    `DCommandLinkButton`，设置窗口直接使用 DTK 标准对话框及标配控件，不自定义
    设置控件或替换其按钮文案
+9. 编辑模式支持调整组件尺寸：拖动四边/四角改外框，右下角绘制尺寸柄，状态文件
+   同步写 `x`/`y`（中心）与 `width`/`height`；最小尺寸取 metadata 的
+   `MinWidth`/`MinHeight`（缺省为默认尺寸的一半），上限为当前屏幕。插件 QML
+   读取状态文件的 `width`/`height` 应用实际窗口大小

@@ -11,6 +11,9 @@
 #include <QGuiApplication>
 #include <QKeyEvent>
 #include <QMouseEvent>
+#include <QPainter>
+#include <QPalette>
+#include <QPen>
 #include <QResizeEvent>
 #include <QScreen>
 #include <QShowEvent>
@@ -26,6 +29,28 @@ namespace {
 // 编辑层放在 LayerButtom：高于桌面图标画布/壁纸/小组件（LayerBackground），
 // 低于普通应用窗口（layer-shell 语义：background < buttom < normal < top < overlay），
 // 因此编辑桌面时不会挡住正在使用的应用窗口。
+
+constexpr int ResizeLeft = 0x1;
+constexpr int ResizeTop = 0x2;
+constexpr int ResizeRight = 0x4;
+constexpr int ResizeBottom = 0x8;
+
+Qt::CursorShape cursorForResizeEdges(int edges)
+{
+    const bool left = edges & ResizeLeft;
+    const bool top = edges & ResizeTop;
+    const bool right = edges & ResizeRight;
+    const bool bottom = edges & ResizeBottom;
+    if ((left && top) || (right && bottom))
+        return Qt::SizeFDiagCursor;
+    if ((right && top) || (left && bottom))
+        return Qt::SizeBDiagCursor;
+    if (left || right)
+        return Qt::SizeHorCursor;
+    if (top || bottom)
+        return Qt::SizeVerCursor;
+    return Qt::ArrowCursor;
+}
 }
 
 DesktopEditOverlay::DesktopEditOverlay(QScreen *screen, QWidget *parent)
@@ -115,7 +140,8 @@ void DesktopEditOverlay::setWidgets(const QList<WidgetInfo> &widgets)
 {
     m_widgets = widgets;
     m_dragIndex = -1;
-    m_hoverIndex = -1;
+    m_resizeIndex = -1;
+    m_resizeEdges = 0;
     m_writeWarned = false;
     rebuildChrome();
     updateChrome();
@@ -143,6 +169,35 @@ void DesktopEditOverlay::resizeEvent(QResizeEvent *event)
     updateChrome();
 }
 
+void DesktopEditOverlay::paintEvent(QPaintEvent *event)
+{
+    QWidget::paintEvent(event);
+
+    if (m_widgets.isEmpty())
+        return;
+
+    QPainter painter(this);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+
+    const QFontMetrics fm = fontMetrics();
+    const int step = qMax(2, fm.height() / 5);
+    const int inset = qMax(4, fm.height() / 3);
+    QColor color = palette().color(QPalette::WindowText);
+    color.setAlpha(160);
+    QPen pen(color, qMax(1.0, fm.height() / 14.0));
+    pen.setCapStyle(Qt::RoundCap);
+    painter.setPen(pen);
+
+    for (const WidgetInfo &widget : m_widgets) {
+        const QRect wr = localRect(widget.rect);
+        const QPoint corner(wr.right() - inset, wr.bottom() - inset);
+        for (int i = 1; i <= 3; ++i) {
+            painter.drawLine(corner.x() - i * step, corner.y(),
+                             corner.x(), corner.y() - i * step);
+        }
+    }
+}
+
 QRect DesktopEditOverlay::localRect(const QRect &globalRect) const
 {
     if (!m_screen)
@@ -167,14 +222,86 @@ int DesktopEditOverlay::widgetIndexAt(const QPoint &globalPos) const
     return -1;
 }
 
+int DesktopEditOverlay::resizeEdgesForWidget(int index, const QPoint &globalPos) const
+{
+    if (index < 0 || index >= m_widgets.size())
+        return 0;
+
+    const QRect &rect = m_widgets.at(index).rect;
+    const QPoint local = globalPos - rect.topLeft();
+    const int band = qMax(1, fontMetrics().height() / 2);
+    const int bandX = qMin(band, qMax(1, rect.width() / 3));
+    const int bandY = qMin(band, qMax(1, rect.height() / 3));
+
+    int edges = 0;
+    if (local.x() <= bandX)
+        edges |= ResizeLeft;
+    if (local.x() >= rect.width() - bandX)
+        edges |= ResizeRight;
+    if (local.y() <= bandY)
+        edges |= ResizeTop;
+    if (local.y() >= rect.height() - bandY)
+        edges |= ResizeBottom;
+    return edges;
+}
+
+QRect DesktopEditOverlay::resizedRect(int index, int edges, const QPointF &globalPos) const
+{
+    if (index < 0 || index >= m_widgets.size())
+        return {};
+
+    const WidgetInfo &widget = m_widgets.at(index);
+    const QRect start = m_resizeStartRect;
+    const QRect screenRect = m_screen ? m_screen->geometry() : start;
+    const int dx = qRound(globalPos.x() - m_resizeStartGlobal.x());
+    const int dy = qRound(globalPos.y() - m_resizeStartGlobal.y());
+
+    int left = start.left();
+    int top = start.top();
+    int right = start.right();
+    int bottom = start.bottom();
+
+    const int minWidth = qMax(1, widget.minimumSize.width());
+    const int minHeight = qMax(1, widget.minimumSize.height());
+    const int maxWidth = qMax(minWidth, screenRect.width());
+    const int maxHeight = qMax(minHeight, screenRect.height());
+
+    if (edges & ResizeLeft) {
+        left += dx;
+        left = qMax(left, screenRect.left());
+        left = qMax(left, right - maxWidth + 1);
+        left = qMin(left, right - minWidth + 1);
+    } else if (edges & ResizeRight) {
+        right += dx;
+        right = qMin(right, screenRect.right());
+        right = qMin(right, left + maxWidth - 1);
+        right = qMax(right, left + minWidth - 1);
+    }
+
+    if (edges & ResizeTop) {
+        top += dy;
+        top = qMax(top, screenRect.top());
+        top = qMax(top, bottom - maxHeight + 1);
+        top = qMin(top, bottom - minHeight + 1);
+    } else if (edges & ResizeBottom) {
+        bottom += dy;
+        bottom = qMin(bottom, screenRect.bottom());
+        bottom = qMin(bottom, top + maxHeight - 1);
+        bottom = qMax(bottom, top + minHeight - 1);
+    }
+
+    return QRect(QPoint(left, top), QPoint(right, bottom));
+}
+
 void DesktopEditOverlay::updateHover(const QPoint &globalPos)
 {
     const int index = widgetIndexAt(globalPos);
-    if (index == m_hoverIndex)
+    const int edges = index >= 0 ? resizeEdgesForWidget(index, globalPos) : 0;
+    if (m_dragIndex >= 0 || m_resizeIndex >= 0)
         return;
-
-    m_hoverIndex = index;
-    if (m_dragIndex < 0)
+    if (edges)
+        setCursor(cursorForResizeEdges(edges));
+    else
         setCursor(index >= 0 ? Qt::SizeAllCursor : Qt::ArrowCursor);
 }
 
@@ -196,6 +323,16 @@ void DesktopEditOverlay::writePlacement(const WidgetInfo &widget)
         if (!m_writeWarned) {
             m_writeWarned = true;
             qWarning() << "cannot write widget instance state:" << widget.stateFile;
+        }
+    }
+}
+
+void DesktopEditOverlay::writeGeometry(const WidgetInfo &widget)
+{
+    if (!WidgetInstances::writeGeometry(widget.stateFile, widget.rect)) {
+        if (!m_writeWarned) {
+            m_writeWarned = true;
+            qWarning() << "cannot write widget geometry:" << widget.stateFile;
         }
     }
 }
@@ -244,6 +381,7 @@ void DesktopEditOverlay::updateChrome()
         button->show();
         button->raise();
     }
+    update();
 }
 
 void DesktopEditOverlay::mousePressEvent(QMouseEvent *event)
@@ -256,6 +394,21 @@ void DesktopEditOverlay::mousePressEvent(QMouseEvent *event)
     const QPointF globalPos = toGlobal(event->position());
     const int index = widgetIndexAt(globalPos.toPoint());
     if (index >= 0) {
+        const int edges = resizeEdgesForWidget(index, globalPos.toPoint());
+        if (edges) {
+            m_dragIndex = -1;
+            m_resizeIndex = index;
+            m_resizeEdges = edges;
+            m_resizeStartRect = m_widgets.at(index).rect;
+            m_resizeStartGlobal = globalPos;
+            m_writeWarned = false;
+            setFocus(Qt::MouseFocusReason);
+            setCursor(cursorForResizeEdges(edges));
+            event->accept();
+            return;
+        }
+        m_resizeIndex = -1;
+        m_resizeEdges = 0;
         m_dragIndex = index;
         m_dragOffset = globalPos - QPointF(m_widgets.at(index).rect.topLeft());
         m_writeWarned = false;
@@ -272,6 +425,17 @@ void DesktopEditOverlay::mousePressEvent(QMouseEvent *event)
 void DesktopEditOverlay::mouseMoveEvent(QMouseEvent *event)
 {
     const QPointF globalPos = toGlobal(event->position());
+    if (m_resizeIndex >= 0 && m_resizeIndex < m_widgets.size()) {
+        const QRect rect = resizedRect(m_resizeIndex, m_resizeEdges, globalPos);
+        if (rect != m_widgets.at(m_resizeIndex).rect) {
+            m_widgets[m_resizeIndex].rect = rect;
+            writeGeometry(m_widgets.at(m_resizeIndex));
+            updateChrome();
+        }
+        event->accept();
+        return;
+    }
+
     if (m_dragIndex >= 0 && m_dragIndex < m_widgets.size()) {
         QRect rect = m_widgets.at(m_dragIndex).rect;
         rect.moveTopLeft((globalPos - m_dragOffset).toPoint());
@@ -293,12 +457,22 @@ void DesktopEditOverlay::mouseMoveEvent(QMouseEvent *event)
 
 void DesktopEditOverlay::mouseReleaseEvent(QMouseEvent *event)
 {
+    if (event->button() == Qt::LeftButton && m_resizeIndex >= 0) {
+        if (m_resizeIndex < m_widgets.size())
+            writeGeometry(m_widgets.at(m_resizeIndex)); // 尺寸/中心最终再写一次
+        m_resizeIndex = -1;
+        m_resizeEdges = 0;
+        updateHover(toGlobal(event->position()).toPoint());
+        updateChrome();
+        event->accept();
+        return;
+    }
+
     if (event->button() == Qt::LeftButton && m_dragIndex >= 0) {
         if (m_dragIndex < m_widgets.size())
             writePlacement(m_widgets.at(m_dragIndex)); // 落点最终再写一次
         m_dragIndex = -1;
         updateHover(toGlobal(event->position()).toPoint());
-        setCursor(m_hoverIndex >= 0 ? Qt::SizeAllCursor : Qt::ArrowCursor);
         updateChrome();
         event->accept();
         return;

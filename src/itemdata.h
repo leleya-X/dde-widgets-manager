@@ -43,6 +43,9 @@ public:
     // 来自 metadata.json 的 Plugin.Width / Plugin.Height
     int widgetWidth = 300;
     int widgetHeight = 128;
+    // 可选：插件声明的最小编辑尺寸；0 表示由管理器按默认尺寸取一个下限
+    int widgetMinWidth = 0;
+    int widgetMinHeight = 0;
 
     // 兼容剪切板 ItemWidget / ItemDelegate / ListView 使用的接口
     QString title() { return displayName.isEmpty() ? id : displayName; }

@@ -148,6 +148,27 @@ bool writeCenter(const QString &stateFile, const QPointF &center)
     return out.commit();
 }
 
+bool writeGeometry(const QString &stateFile, const QRect &rect)
+{
+    QJsonObject obj;
+    QFile in(stateFile);
+    if (in.open(QIODevice::ReadOnly)) {
+        obj = QJsonDocument::fromJson(in.readAll()).object();
+        in.close();
+    }
+    obj.remove(QStringLiteral("editMode"));
+    obj.insert(QStringLiteral("x"), rect.x() + rect.width() / 2.0);
+    obj.insert(QStringLiteral("y"), rect.y() + rect.height() / 2.0);
+    obj.insert(QStringLiteral("width"), rect.width());
+    obj.insert(QStringLiteral("height"), rect.height());
+
+    QSaveFile out(stateFile);
+    if (!out.open(QIODevice::WriteOnly))
+        return false;
+    out.write(QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    return out.commit();
+}
+
 QJsonObject config(const QString &stateFile)
 {
     QFile file(stateFile);

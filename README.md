@@ -44,6 +44,11 @@ IconButton 源码与交互，只把卡片内容换成**桌面插件条目**与�
   编辑/拖动代码**。每个实例显示右上角默认移除按钮（×），可直接删除该实例
   （等价于 KDE 编辑模式下移除组件）。编辑层不绘制组件外框/蓝边，也不再显示
   悬浮在组件上的实例名称标签。
+  组件可调整大小：拖动任意一条边或四个角可改尺寸，右下角有斜线尺寸柄提示；
+  鼠标移到边缘会显示对应方向的光标。缩放期间实时更新实例状态文件的中心点与
+  `width`/`height`，插件 QML 读取后应用。最小尺寸取插件 `metadata.json` 的
+  `MinWidth`/`MinHeight`（未声明时按 `Width`/`Height` 的一半兜底），最大到当前
+  屏幕范围。尺寸调整和拖动一样由管理器完成，插件不承担编辑逻辑。
   每个实例下方还会显示“配置<组件名>”入口（下方空间不足时放到组件上方）；点击后
   打开标准设置界面，按插件目录里的 `settings.json`（DTK DSettings JSON）自动生成
   DTK 原生设置项（开关、输入框、下拉框、滑块、数值框），修改结果按实例写入状态
@@ -64,9 +69,8 @@ IconButton 源码与交互，只把卡片内容换成**桌面插件条目**与�
   `DLabel`，“完成”按钮使用与右侧管理器标题栏按钮同款的 `IconButton`
   （backOpacity 200、控件默认圆角）；工具条/按钮都不写死宽高，由布局、字体度量
   和控件 sizeHint 自适应。移除按钮是常驻的默认 `DIconButton` 关闭按钮。命中
-  检测尺寸取自插件
-  `metadata.json` 的 `Plugin.Width` / `Plugin.Height`
-  （缺省 300×128）。
+  命中/编辑尺寸取实例状态文件当前的中心点和 `width`/`height`；新实例的初始尺寸
+  来自插件 `metadata.json` 的 `Plugin.Width` / `Plugin.Height`（缺省 300×128）。
 - **桌面右键菜单**：管理器包内包含一个 dde-file-manager 扩展插件
   （`libdde-plugin-manager-dfm-extension.so`，安装到
   `/usr/lib/<arch>/dde-file-manager/plugins/extensions/`）。在桌面空白处右键
@@ -99,8 +103,9 @@ IconButton 源码与交互，只把卡片内容换成**桌面插件条目**与�
   组件包记录保存在 `~/.config/dde-plugin-manager/packages/`。
 - **实例状态协议**：`~/.config/dde-plugin-manager/instances/<uuid>.json`，例如
   `{"id":"<uuid>","pluginId":"org.example.dtkwidget","x":1189,"y":216,"width":300,"height":128,"config":{}}`。
-  `x`/`y` 是中心（逻辑像素），`width`/`height` 是管理器做命中检测用的尺寸，
-  `config` 预留给按实例配置。管理器用 QSaveFile 原子更新 x/y 并保留其他字段。
+  `x`/`y` 是中心（逻辑像素），`width`/`height` 是当前外框尺寸（编辑模式
+  拖动/缩放时会更新），`config` 预留给按实例配置。管理器用 QSaveFile 原子更新
+  位置/尺寸并保留其他字段。
   插件 QML 从 `Qt.application.arguments` 中取出 `dde-plugin-manager-instance=` 参数
   （file URL）用 XMLHttpRequest 读取，每 30 ms 应用一次；未带该参数时插件应保持
   隐藏且不读文件（demo 已这样实现），避免被其他入口加载成不受管理的窗口。读取需要
@@ -152,8 +157,9 @@ libdde-shell-dev libdfm-extension-dev libgio-qt-dev extra-cmake-modules cmake pk
 ## 已知限制
 
 - 仅管理第三方桌面插件，不列出也不修改系统 applet
-- 命中尺寸取插件 metadata 的 `Plugin.Width` / `Plugin.Height`，插件 QML
-  的 `width`/`height` 需要与之一致
+- 编辑模式拖动/缩放时，管理器会写实例状态的 `x`/`y`/`width`/`height`；插件 QML
+  需要读取并应用这些字段，否则宿主外框与实际窗口会不同步（旧版 demo 不兼容，
+  应升级）。`Plugin.Width` / `Plugin.Height` 只是新实例的初始尺寸
 - 跨屏拖动暂不支持（管理器把实例限制在当前屏内）
 - 插件 QML 需要读取 `Qt.application.arguments` 中的
   `dde-plugin-manager-instance=...` 参数才显示；旧版 demo 不兼容，应升级

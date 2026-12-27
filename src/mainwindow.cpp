@@ -1418,24 +1418,21 @@ QList<DesktopEditOverlay::WidgetInfo> MainWindow::editWidgetsForScreen(QScreen *
         ItemData *item = itemForPlugin(instance.pluginId);
         if (!item)
             continue;
-        const int width = item->widgetWidth;
-        const int height = item->widgetHeight;
-        if (width <= 0 || height <= 0)
-            continue;
-
-        // 以实例保存的位置为中心，尺寸使用插件 metadata 的声明值
-        const QPoint center = instance.rect.center();
-        const QRect rect(qRound(center.x() - width / 2.0),
-                         qRound(center.y() - height / 2.0),
-                         width, height);
-        if (!rect.intersects(screenRect))
+        // 实例状态里保存了中心点和当前宽度/高度；初始值来自插件 metadata 的
+        // Width/Height，之后由编辑模式的大小调整更新。
+        if (!instance.rect.intersects(screenRect))
             continue;
 
         DesktopEditOverlay::WidgetInfo info;
         info.id = instance.id;
         info.name = item->title();
         info.stateFile = instance.stateFile;
-        info.rect = rect;
+        info.rect = instance.rect;
+        const int minWidth = item->widgetMinWidth > 0
+                ? item->widgetMinWidth : qMax(1, item->widgetWidth / 2);
+        const int minHeight = item->widgetMinHeight > 0
+                ? item->widgetMinHeight : qMax(1, item->widgetHeight / 2);
+        info.minimumSize = QSize(qMax(1, minWidth), qMax(1, minHeight));
         result.append(info);
     }
     return result;
