@@ -16,9 +16,11 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 #include <QKeyEvent>
+#include <QKeySequence>
 #include <QScrollBar>
 #include <QScreen>
 #include <QScopeGuard>
+#include <QShortcut>
 #include <QGuiApplication>
 #include <QPropertyAnimation>
 #include <QSequentialAnimationGroup>
@@ -462,6 +464,12 @@ void MainWindow::initUI()
 
     QLabel *titleLabel = new QLabel(tr("插件管理器"), this);
     DFontSizeManager::instance()->bind(titleLabel, DFontSizeManager::T3);
+
+    // F1 打开 Deepin 帮助中的《插件管理器》手册；没有安装手册时不弹窗。
+    auto *helpShortcut = new QShortcut(QKeySequence(Qt::Key_F1), this);
+    connect(helpShortcut, &QShortcut::activated, this, []() {
+        DGuiApplicationHelper::instance()->handleHelpAction();
+    });
 
     m_editButton = new IconButton(tr("编辑模式"), this);
     connect(m_editButton, &IconButton::clicked, this, [this]() { setEditMode(!m_editMode); });

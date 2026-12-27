@@ -1,3 +1,16 @@
+dde-plugin-manager (1.0.6) unstable; urgency=medium
+
+  * Add a Deepin Help manual (manual/dde-plugin-manager) and install it to
+    /usr/share/deepin-manual/manual-assets/application/dde-plugin-manager;
+    recommend deepin-manual.
+  * Open the manual with F1 through DGuiApplicationHelper::handleHelpAction().
+  * Add integrations/uos-ai: a 小U同学 (UOS AI) skill and knowledge base for
+    creating desktop widget plugins, with scaffold and validation scripts.
+  * Document the manual and the 小U integration in README.md and
+    docs/PACKAGING.md.
+
+ -- Deepin Plugin Research Contributors <lux1122@localhost>  Sun, 27 Dec 2026 19:52:00 +0800
+
 dde-plugin-manager (1.0.5) unstable; urgency=medium
 
   * Add "编辑模式" button to the title bar: hides the manager panel and

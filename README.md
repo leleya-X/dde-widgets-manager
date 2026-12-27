@@ -7,6 +7,38 @@ IconButton 源码与交互，只把卡片内容换成**桌面插件预览图**�
 完整的用户操作与插件构建帮助见 [HELP.md](HELP.md)；deb 安装后在
 `/usr/share/doc/dde-plugin-manager/HELP.md`，插件安装包内也附带同一份帮助。
 
+管理器还提供 Deepin 帮助格式的《插件管理器》手册，源文件在 `manual/` 下，
+安装后位于 `/usr/share/deepin-manual/manual-assets/application/dde-plugin-manager/`；
+在管理器界面按 **F1** 由 `deepin-manual` 打开。包内以 `Recommends: deepin-manual`
+声明帮助查看器依赖。
+
+## 小U同学插件创建知识库
+
+仓库的 `integrations/uos-ai/` 提供一套可直接安装到小U同学（UOS AI）的插件创建能力：
+
+- 技能 `dde-plugin-creator`（**DDE 桌面小组件插件创建**）：带上脚手架脚本
+  `new_plugin.py`、校验脚本 `validate_plugin.py` 和完整参考文档。
+- 知识库文档《DDE 桌面小组件插件快速创建指南》：用于小U的 **AI知识库** 检索问答。
+
+在 Deepin 上执行：
+
+```bash
+./integrations/uos-ai/install.sh
+```
+
+脚本把技能安装到 `~/.uos-ai/skills/dde-plugin-creator/`，并通过小U的 D-Bus 接口
+`org.deepin.copilot.chat.sendToKnowledgeBase` 把快速创建指南导入 **AI知识库**
+（文档会复制到
+`~/.local/share/deepin/deepin-ai-daemon/embedding/uos-ai-assistant/Docs/`）。
+随后在小U的 **MCP&Skills** 中刷新并启用该技能，在 **AI知识库** 中查看指南；
+列表没有即时更新时重启小U，向量检索需要等待嵌入完成。
+
+如果导入失败，安装脚本会打印手动导入的文档路径：在小U中打开
+**AI知识库 → 添加文档** 选择该文件即可。已安装的技能不会因此丢失。
+
+技能安装后的示例调用与打包步骤见
+[integrations/uos-ai/README.md](integrations/uos-ai/README.md)。
+
 ## 与 dde-clipboard 的关系（源码复用清单）
 
 从 `https://gitee.com/deepin-community/dde-clipboard` 复制并改造：

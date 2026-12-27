@@ -28,7 +28,7 @@ int main(int argc, char *argv[])
     app->setOrganizationName("deepin");
     app->setApplicationName("dde-plugin-manager");
     app->setApplicationDisplayName("DDE Plugin Manager");
-    app->setApplicationVersion("1.0.1");
+    app->setApplicationVersion("1.0.6");
 
     QCommandLineOption hiddenOption("hidden", "start without showing the panel");
     QCommandLineOption editOption("edit", "enter desktop widget edit mode");

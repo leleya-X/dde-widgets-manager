@@ -24,6 +24,8 @@ install: build
 	install -d $(PKGDIR)/usr/share/doc/$(PKG)
 	install -m 644 README.md $(PKGDIR)/usr/share/doc/$(PKG)/README.md
 	install -m 644 HELP.md $(PKGDIR)/usr/share/doc/$(PKG)/HELP.md
+	install -d $(PKGDIR)/usr/share/deepin-manual/manual-assets/application
+	cp -a manual/dde-plugin-manager $(PKGDIR)/usr/share/deepin-manual/manual-assets/application/
 	install -m 644 debian/copyright $(PKGDIR)/usr/share/doc/$(PKG)/copyright
 	gzip -9nc debian/changelog > $(PKGDIR)/usr/share/doc/$(PKG)/changelog.Debian.gz
 	chmod 644 $(PKGDIR)/usr/share/doc/$(PKG)/changelog.Debian.gz
