@@ -32,6 +32,7 @@
 ```bash
 ./install.sh
 # 或分别执行：
+sudo ./install.sh --system   # 只安装到系统默认技能目录
 ./install.sh --skill-only
 ./install.sh --kb-only
 ```
@@ -47,6 +48,24 @@
 - 打开 **MCP&Skills → 我的Skills**，刷新列表，启用 **DDE 桌面小组件插件创建**。
 - 打开 **AI知识库**，查看《DDE 桌面小组件插件快速创建指南》。
 - 若列表没有即时更新，重启小U同学即可重新加载技能目录。
+
+### 独立技能压缩包
+
+不发布或安装插件管理器 deb 时，可以把这项能力单独打包：
+
+```bash
+./make-package.sh
+# 默认生成到仓库上一级目录（工作空间）：
+# dde-plugin-creator-1.0.0.tar.gz
+```
+
+可用 `--version`、`--output` 修改版本和输出目录。压缩包内包含技能、
+快速创建指南、脚手架/校验脚本和 `install.sh`。解压后：
+
+```bash
+sudo ./install.sh --system     # 系统默认技能目录，所有用户可用
+./install.sh --kb-only         # 可选：把指南导入当前用户的 AI知识库
+```
 
 ## 快速生成
 
