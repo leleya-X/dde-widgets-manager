@@ -30,4 +30,4 @@ deepin-community/dde-clipboard）源码后做最小改动：
    `~/.config/dde-plugin-manager/packages/`
 7. 额外构建一个 dde-file-manager 扩展库 `libdde-plugin-manager-dfm-extension.so`
    （`src/dfmextension.cpp`），安装到文件管理器扩展目录。桌面空白处右键菜单的
-   “编辑小组件”会拉起 `dde-plugin-manager --hidden --edit`，由管理器进入编辑模式
+   “编辑小组件”（无图标）会启动或显示 `dde-plugin-manager` 主界面

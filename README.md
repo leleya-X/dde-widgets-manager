@@ -56,8 +56,7 @@ IconButton 源码与交互，只把卡片内容换成**桌面插件条目**与�
 - **桌面右键菜单**：管理器包内包含一个 dde-file-manager 扩展插件
   （`libdde-plugin-manager-dfm-extension.so`，安装到
   `/usr/lib/<arch>/dde-file-manager/plugins/extensions/`）。在桌面空白处右键
-  会出现“编辑小组件”，点击后通过 `dde-plugin-manager --hidden --edit`
-  让管理器（已有实例通过 D-Bus `SetEditMode`）直接进入编辑模式。扩展由
+  会出现无图标的“编辑小组件”，点击后启动或显示管理器主界面。扩展由
   dde-file-manager 加载，安装/更新后需要重启桌面进程或重新登录才会出现。
 - **生命周期**：管理器启动时（登录自启动 `--hidden`）扫描实例目录，为每个实例补齐
   `dde-shell -p` 进程（带该实例的状态文件参数和 `QML_XHR_ALLOW_FILE_READ=1`）；
@@ -105,7 +104,7 @@ IconButton 源码与交互，只把卡片内容换成**桌面插件条目**与�
 - 启动显示面板；窗口失活自动隐藏；再次启动通过 D-Bus `org.deepin.dde.PluginManager1.Show` 重新弹出
 - 自启动参数 `--hidden`（仅驻留，不显示面板）
 - `dde-plugin-manager --hidden --edit`：不显示面板，直接进入桌面小组件编辑模式
-  （桌面右键菜单的“编辑小组件”使用该入口）
+  （命令行入口，可供脚本使用）
 
 ## 构建
 

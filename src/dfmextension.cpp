@@ -41,13 +41,11 @@ private:
             return false;
 
         action->setText("编辑小组件");
-        action->setIcon("preferences-system");
         action->registerTriggered([](DFMEXT::DFMExtAction *, bool) {
-            // 交给管理器处理单实例：已有实例会通过 D-Bus 进入编辑模式，
-            // 没有实例时以 --hidden --edit 启动并直接进入编辑模式。
-            qInfo() << "dde-plugin-manager: desktop menu edit action triggered";
+            // 启动/显示管理器主界面；已有实例时通过单实例逻辑调用 Show。
+            qInfo() << "dde-plugin-manager: desktop menu action triggered";
             QProcess::startDetached(QStringLiteral("/usr/bin/dde-plugin-manager"),
-                                    {QStringLiteral("--hidden"), QStringLiteral("--edit")});
+                                    QStringList());
         });
         main->addAction(action);
         return true;
