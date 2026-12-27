@@ -943,13 +943,13 @@ void MainWindow::installNewPlugin()
     m_dialogActive = true;
     auto cleanup = qScopeGuard([this]() {
         m_dialogActive = false;
-        if (!isVisible()) {
+        // 对话框期间暂时抑制失焦隐藏；关闭时若管理器仍没有焦点，就按
+        // “主界面失焦即隐藏”的规则收起，而不是让未聚焦的面板留在桌面上。
+        if (!isActiveWindow()) {
             if (m_trickTimer->isActive())
                 m_trickTimer->stop();
-            showAni();
+            hideAni();
         }
-        // 新插件文件选择器/提示框关闭后，把键盘焦点还给管理器主界面
-        activateWindow();
     });
 
     QString startDir = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
@@ -1049,6 +1049,11 @@ void MainWindow::uninstallPlugin(const QString &pluginId)
     m_dialogActive = true;
     auto cleanup = qScopeGuard([this]() {
         m_dialogActive = false;
+        if (!isActiveWindow()) {
+            if (m_trickTimer->isActive())
+                m_trickTimer->stop();
+            hideAni();
+        }
     });
 
     ComponentPackage package;
