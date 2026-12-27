@@ -6,6 +6,7 @@
 #include "droptarget.h"
 #include "displaymanager.h"
 #include "constants.h"
+#include "widgetinstance.h"
 
 #include <QLabel>
 #include <QPushButton>
@@ -23,7 +24,11 @@
 #include <QDir>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QSaveFile>
+#include <QHash>
+#include <QSet>
+
+#include <csignal>
+#include <unistd.h>
 
 #include <DFontSizeManager>
 #include <DGuiApplicationHelper>
@@ -51,17 +56,28 @@ static QColor innerBorderColor = QColor(255, 255, 255, static_cast<int>(0.2 * 25
 #define ALPHA_OFFSET 10
 
 namespace {
-// 小组件的位置通道是插件目录的 placement.json，QML 用 XMLHttpRequest 读取它需要
-// QML_XHR_ALLOW_FILE_READ=1。安装脚本/管理器拉起的进程都带了这个变量，但升级前
-// 已经在跑的旧实例可能没有；这时重启一次，保证进入编辑模式后拖动能实时生效。
-bool widgetProcessCanReadPlacement(const QString &pluginId)
+const QByteArray kFileReadEnv = QByteArrayLiteral("QML_XHR_ALLOW_FILE_READ=1");
+
+struct ShellProcessInfo {
+    qint64 pid = 0;
+    QString pluginId;
+    QString instanceArgument;
+    bool canReadStateFile = false;
+};
+
+// 找出所有由本用户运行的 dde-shell 插件进程，并记录它们的插件 id 和实例参数
+QList<ShellProcessInfo> scanDdeShellProcesses()
 {
+    QList<ShellProcessInfo> result;
     const QDir proc(QStringLiteral("/proc"));
     const QStringList entries = proc.entryList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks);
+    const QByteArray argumentPrefixBytes = WidgetInstances::argumentPrefix().toUtf8();
     for (const QString &entry : entries) {
         bool isPid = false;
-        entry.toInt(&isPid);
+        const qint64 pid = entry.toLongLong(&isPid);
         if (!isPid)
+            continue;
+        if (QFileInfo(QStringLiteral("/proc/%1").arg(entry)).ownerId() != ::getuid())
             continue;
 
         QFile cmdFile(QStringLiteral("/proc/%1/cmdline").arg(entry));
@@ -76,22 +92,47 @@ bool widgetProcessCanReadPlacement(const QString &pluginId)
             if (args.at(i) == "-p")
                 pIndex = i;
         }
-        if (!isDdeShell || pIndex < 0 || pIndex + 1 >= args.size()
-                || args.at(pIndex + 1) != pluginId.toUtf8()) {
+        if (!isDdeShell || pIndex < 0 || pIndex + 1 >= args.size())
             continue;
+
+        ShellProcessInfo info;
+        info.pid = pid;
+        info.pluginId = QString::fromLocal8Bit(args.at(pIndex + 1));
+        for (const QByteArray &arg : args) {
+            if (arg.startsWith(argumentPrefixBytes)) {
+                info.instanceArgument = QString::fromUtf8(arg);
+                break;
+            }
         }
 
         QFile envFile(QStringLiteral("/proc/%1/environ").arg(entry));
         if (!envFile.open(QIODevice::ReadOnly))
-            return false;
-        const QList<QByteArray> envs = envFile.readAll().split('\0');
-        for (const QByteArray &env : envs) {
-            if (env == "QML_XHR_ALLOW_FILE_READ=1")
-                return true;
-        }
-        return false;
+            continue;
+        info.canReadStateFile = envFile.readAll().split('\0').contains(kFileReadEnv);
+        result.append(info);
     }
-    return false; // 未找到正在运行的进程，调用方会重新拉起
+    return result;
+}
+
+void terminateProcess(qint64 pid)
+{
+    if (::kill(static_cast<pid_t>(pid), SIGTERM) != 0)
+        qWarning() << "cannot terminate widget process" << pid;
+}
+
+void spawnWidgetInstance(const WidgetInstance &instance)
+{
+    QProcess proc;
+    proc.setProgram(QStringLiteral("/usr/bin/dde-shell"));
+    proc.setArguments(QStringList{QStringLiteral("-p"),
+                                  instance.pluginId,
+                                  WidgetInstances::processArgument(instance)});
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("QML_XHR_ALLOW_FILE_READ"), QStringLiteral("1"));
+    env.insert(QStringLiteral("DSG_APP_ID"), QStringLiteral("org.deepin.dde.shell"));
+    proc.setProcessEnvironment(env);
+    if (!proc.startDetached())
+        qWarning() << "failed to start widget instance" << instance.id << instance.pluginId;
 }
 } // namespace
 
@@ -129,7 +170,8 @@ MainWindow::MainWindow(QWidget *parent)
 
     installEventFilter(this);
     QTimer::singleShot(0, this, [this]() {
-        startPlacedWidgets();
+        migrateLegacyPlacements();
+        syncInstanceProcesses();
     });
 }
 
@@ -820,62 +862,170 @@ bool MainWindow::event(QEvent *event)
     return DBlurEffectWidget::event(event);
 }
 
-void MainWindow::spawnWidget(ItemData *item)
-{
-    QProcess::execute(QStringLiteral("pkill"),
-                      QStringList{QStringLiteral("-f"), QStringLiteral("dde-shell -p ") + item->id});
-    QProcess proc;
-    proc.setProgram(QStringLiteral("/usr/bin/dde-shell"));
-    proc.setArguments(QStringList{QStringLiteral("-p"), item->id});
-    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
-    env.insert(QStringLiteral("QML_XHR_ALLOW_FILE_READ"), QStringLiteral("1"));
-    env.insert(QStringLiteral("DSG_APP_ID"), QStringLiteral("org.deepin.dde.shell"));
-    proc.setProcessEnvironment(env);
-    proc.startDetached();
-}
-
-void MainWindow::startPlacedWidgets()
-{
-    // 开机后由管理器负责把已放置到桌面的插件重新拉起来（相当于 plasma 恢复 applet）
-    for (ItemData *item : m_model->data()) {
-        const QString placement = QDir(item->path).absoluteFilePath(QStringLiteral("placement.json"));
-        if (!QFile::exists(placement))
-            continue;
-        if (!widgetProcessCanReadPlacement(item->id))
-            spawnWidget(item);
-    }
-}
-
 void MainWindow::SetEditMode(bool on)
 {
     setEditMode(on);
 }
 
+void MainWindow::AddInstance(const QString &pluginId, int x, int y)
+{
+    ItemData *item = itemForPlugin(pluginId);
+    if (!item) {
+        qWarning() << "AddInstance: unknown plugin" << pluginId;
+        return;
+    }
+    addInstanceAt(item, QPoint(x, y));
+}
+
+void MainWindow::RemoveInstance(const QString &instanceId)
+{
+    removeInstance(instanceId);
+}
+
 void MainWindow::placeWidgetAt(ItemData *item, const QPoint &pos)
 {
     qInfo() << "placeWidgetAt" << (item ? item->id : QString()) << pos;
+    if (addInstanceAt(item, pos))
+        hideAni();
+    else
+        qWarning() << "failed to place widget instance for" << (item ? item->id : QString());
+}
+
+ItemData *MainWindow::itemForPlugin(const QString &pluginId) const
+{
+    for (ItemData *item : m_model->data()) {
+        if (item->id == pluginId)
+            return item;
+    }
+    return nullptr;
+}
+
+bool MainWindow::addInstanceAt(ItemData *item, const QPoint &center)
+{
     if (!item)
-        return;
+        return false;
 
-    QDir dir(item->path);
-    if (!dir.exists() || !QFileInfo(item->path).isWritable()) {
-        qWarning() << "widget plugin directory is not writable:" << item->path;
-        return;
-    }
+    // 每次拖放都新建一个实例，而不是移动/覆盖已有实例（KDE 允许重复添加同一插件）
+    const WidgetInstance instance = WidgetInstances::create(
+                item->id, center, QSize(item->widgetWidth, item->widgetHeight));
+    if (instance.id.isEmpty())
+        return false;
 
-    QSaveFile file(dir.absoluteFilePath(QStringLiteral("placement.json")));
-    if (file.open(QIODevice::WriteOnly)) {
-        QJsonObject obj;
-        obj.insert(QStringLiteral("x"), pos.x());
-        obj.insert(QStringLiteral("y"), pos.y());
-        file.write(QJsonDocument(obj).toJson(QJsonDocument::Compact));
-        file.commit();
-    }
-
-    spawnWidget(item);
-    hideAni();
+    qInfo() << "added widget instance" << instance.id << item->id << center;
+    spawnWidgetInstance(instance);
     if (m_editMode)
         refreshEditOverlay();
+    return true;
+}
+
+void MainWindow::removeInstance(const QString &instanceId)
+{
+    bool removed = false;
+    for (const WidgetInstance &instance : WidgetInstances::loadAll()) {
+        if (instance.id != instanceId)
+            continue;
+        if (!WidgetInstances::remove(instance)) {
+            qWarning() << "cannot remove widget instance state:" << instance.stateFile;
+            return;
+        }
+        removed = true;
+        break;
+    }
+    if (!removed) {
+        qWarning() << "RemoveInstance: unknown instance" << instanceId;
+        return;
+    }
+
+    qInfo() << "removed widget instance" << instanceId;
+    syncInstanceProcesses(); // 停掉该实例进程，并补齐其他缺失实例
+    if (m_editMode)
+        refreshEditOverlay();
+}
+
+void MainWindow::migrateLegacyPlacements()
+{
+    for (ItemData *item : m_model->data()) {
+        const QString legacyFile = QDir(item->path).absoluteFilePath(QStringLiteral("placement.json"));
+        if (!QFileInfo::exists(legacyFile))
+            continue;
+
+        const int width = item->widgetWidth;
+        const int height = item->widgetHeight;
+        QPoint center;
+        bool parsed = false;
+        QFile file(legacyFile);
+        if (file.open(QIODevice::ReadOnly)) {
+            const QJsonObject obj = QJsonDocument::fromJson(file.readAll()).object();
+            file.close();
+            if (obj.value(QStringLiteral("x")).isDouble()
+                    && obj.value(QStringLiteral("y")).isDouble()) {
+                center = QPoint(qRound(obj.value(QStringLiteral("x")).toDouble()),
+                                qRound(obj.value(QStringLiteral("y")).toDouble()));
+                parsed = true;
+            }
+        }
+        if (!parsed) {
+            // 旧协议缺省停靠位置：屏幕左下角（left 40 / bottom 96）
+            QScreen *primary = QGuiApplication::primaryScreen();
+            const QRect screen = primary ? primary->geometry() : QRect(0, 0, 1920, 1080);
+            center = QPoint(screen.x() + 40 + width / 2,
+                            screen.y() + screen.height() - 96 - height + height / 2);
+        }
+
+        const WidgetInstance instance = WidgetInstances::create(item->id, center, QSize(width, height));
+        if (instance.id.isEmpty())
+            continue;
+
+        // 迁移后改名，避免下次启动又创建一份
+        const QString migratedFile = legacyFile + QStringLiteral(".migrated");
+        if (!QFile::rename(legacyFile, migratedFile)) {
+            if (!QFile::remove(legacyFile))
+                qWarning() << "cannot retire legacy placement file:" << legacyFile;
+        }
+        qInfo() << "migrated legacy placement" << item->id << "->" << instance.id;
+    }
+}
+
+void MainWindow::syncInstanceProcesses()
+{
+    const QList<WidgetInstance> instances = WidgetInstances::loadAll();
+    QHash<QString, WidgetInstance> instanceByArgument;
+    for (const WidgetInstance &instance : instances)
+        instanceByArgument.insert(WidgetInstances::processArgument(instance), instance);
+
+    QSet<QString> managedPlugins;
+    for (ItemData *item : m_model->data())
+        managedPlugins.insert(item->id);
+    for (const WidgetInstance &instance : instances)
+        managedPlugins.insert(instance.pluginId);
+
+    QSet<QString> aliveArguments;
+    const QString argumentPrefix = WidgetInstances::argumentPrefix();
+    for (const ShellProcessInfo &info : scanDdeShellProcesses()) {
+        const bool managed = managedPlugins.contains(info.pluginId)
+                || info.instanceArgument.startsWith(argumentPrefix);
+        if (!managed)
+            continue;
+
+        const bool validInstance = !info.instanceArgument.isEmpty()
+                && info.canReadStateFile
+                && instanceByArgument.contains(info.instanceArgument);
+        if (!validInstance || aliveArguments.contains(info.instanceArgument)) {
+            // 旧版单实例进程（无实例参数/无读取权限）、已删除实例的残留进程、重复进程
+            qWarning() << "stopping stale widget process" << info.pid
+                       << info.pluginId << info.instanceArgument;
+            terminateProcess(info.pid);
+            continue;
+        }
+        aliveArguments.insert(info.instanceArgument);
+    }
+
+    for (const WidgetInstance &instance : instances) {
+        if (!itemForPlugin(instance.pluginId))
+            continue;
+        if (!aliveArguments.contains(WidgetInstances::processArgument(instance)))
+            spawnWidgetInstance(instance);
+    }
 }
 
 void MainWindow::setEditMode(bool on)
@@ -886,10 +1036,7 @@ void MainWindow::setEditMode(bool on)
     m_editButton->setText(on ? tr("退出编辑") : tr("编辑模式"));
 
     if (on) {
-        for (ItemData *item : m_model->data()) {
-            if (!widgetProcessCanReadPlacement(item->id))
-                spawnWidget(item);
-        }
+        syncInstanceProcesses();
         createEditOverlays();
         hideAni(); // 收起管理器，露出桌面编辑层（与 KDE 桌面编辑模式一致）
     } else {
@@ -905,8 +1052,14 @@ void MainWindow::createEditOverlays()
 
     for (QScreen *screen : QGuiApplication::screens()) {
         auto *overlay = new DesktopEditOverlay(screen);
+        // 编辑层工具条/名标签与右侧管理器面板同材质：同样的蒙层透明度和圆角
+        const int maskAlpha = qBound(0, qRound(opacity() * 255.0), 255);
+        overlay->setPanelStyle(static_cast<quint8>(maskAlpha), m_cornerRadius);
         connect(overlay, &DesktopEditOverlay::exitRequested, this, [this]() {
             setEditMode(false);
+        });
+        connect(overlay, &DesktopEditOverlay::removeRequested, this, [this](const QString &id) {
+            removeInstance(id);
         });
         overlay->setWidgets(editWidgetsForScreen(screen));
         overlay->show();
@@ -930,45 +1083,29 @@ QList<DesktopEditOverlay::WidgetInfo> MainWindow::editWidgetsForScreen(QScreen *
     if (!screen)
         return result;
 
-    QScreen *primary = QGuiApplication::primaryScreen();
-    const QRect primaryRect = primary ? primary->geometry() : screen->geometry();
     const QRect screenRect = screen->geometry();
 
-    for (ItemData *item : m_model->data()) {
+    for (const WidgetInstance &instance : WidgetInstances::loadAll()) {
+        ItemData *item = itemForPlugin(instance.pluginId);
+        if (!item)
+            continue;
         const int width = item->widgetWidth;
         const int height = item->widgetHeight;
         if (width <= 0 || height <= 0)
             continue;
 
-        const QString placementFile =
-                QDir(item->path).absoluteFilePath(QStringLiteral("placement.json"));
-        QRect rect;
-        bool placed = false;
-        QFile file(placementFile);
-        if (file.open(QIODevice::ReadOnly)) {
-            const QJsonObject obj = QJsonDocument::fromJson(file.readAll()).object();
-            file.close();
-            if (obj.value(QStringLiteral("x")).isDouble()
-                    && obj.value(QStringLiteral("y")).isDouble()) {
-                rect = QRect(qRound(obj.value(QStringLiteral("x")).toDouble() - width / 2.0),
-                             qRound(obj.value(QStringLiteral("y")).toDouble() - height / 2.0),
-                             width, height);
-                placed = true;
-            }
-        }
-        if (!placed) {
-            // 与插件缺省位置一致：屏幕左下角（left 40 / bottom 96）
-            rect = QRect(primaryRect.x() + 40,
-                         primaryRect.y() + primaryRect.height() - 96 - height,
+        // 以实例保存的位置为中心，尺寸使用插件 metadata 的声明值
+        const QPoint center = instance.rect.center();
+        const QRect rect(qRound(center.x() - width / 2.0),
+                         qRound(center.y() - height / 2.0),
                          width, height);
-        }
         if (!rect.intersects(screenRect))
             continue;
 
         DesktopEditOverlay::WidgetInfo info;
-        info.id = item->id;
+        info.id = instance.id;
         info.name = item->title();
-        info.placementFile = placementFile;
+        info.stateFile = instance.stateFile;
         info.rect = rect;
         result.append(info);
     }

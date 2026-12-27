@@ -10,6 +10,14 @@
     <method name="SetEditMode">
       <arg type="b" name="on" direction="in"/>
     </method>
+    <method name="AddInstance">
+      <arg type="s" name="pluginId" direction="in"/>
+      <arg type="i" name="x" direction="in"/>
+      <arg type="i" name="y" direction="in"/>
+    </method>
+    <method name="RemoveInstance">
+      <arg type="s" name="instanceId" direction="in"/>
+    </method>
     <property name="clipboardVisible" access="read" type="b">
     </property>
     <signal name="clipboardVisibleChanged">

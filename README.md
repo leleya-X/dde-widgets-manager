@@ -28,26 +28,43 @@ IconButton 源码与交互，只把卡片内容换成**桌面插件条目**与�
   （例如 `dde-desktop-widget-demo` 的 `org.example.dtkwidget`）
 - 卡片展示的是**可放置到桌面的小组件**（读取插件 metadata 的 `Name` / `Description`），
   不是插件 ID/版本/路径等描述
-- **拖拽放置**：按住卡片拖出面板，松开鼠标时在落点位置放置该小组件——管理器把落点
-  写入插件目录的 `placement.json`，并重启该小组件的 `dde-shell -p <id>` 进程，
-  小组件 QML 读取 `placement.json` 后用 `DLayerShellWindow` 定位到桌面落点
+- **拖拽放置 / 多实例**：按住卡片拖出面板，松开鼠标时在落点**新建一个**小组件实例；
+  同一插件类型可以多次拖出，得到多个互相独立的小组件（对应 KDE 可重复添加同一个
+  插件）。每个实例有独立 UUID 和状态文件
+  `~/.config/dde-plugin-manager/instances/<uuid>.json`，管理器以
+  `dde-shell -p <pluginId> dde-plugin-manager-instance=file:///.../<uuid>.json`
+  启动该实例的进程，实例之间互不影响。
 - **编辑模式（对标 KDE Plasma 桌面编辑模式）**：点击标题栏“编辑模式”后管理器隐藏，
   在所有屏幕显示一层全屏桌面编辑层（`LayerButtom`，高于桌面图标/小组件、低于普通
   应用窗口）；每个已放置的小组件显示外框，顶部出现“拖动桌面小组件调整位置”工具条。
-  直接按住小组件拖动：管理器接管输入并实时把新位置写入该插件的 `placement.json`，
-  小组件只负责读取并应用位置，**不重启小组件、也不在小组件里写任何编辑/拖动代码**。
-  点击“完成”或按 Esc 退出并回到管理器面板。
+  每个实例各自显示外框；直接按住拖动：管理器接管输入并实时把新位置写入该实例的
+  状态文件，小组件只负责读取并应用位置，**不重启小组件、也不在小组件里写任何
+  编辑/拖动代码**。悬停/拖动时显示实例名和右上角移除按钮（×），可直接删除该实例
+  （等价于 KDE 编辑模式下移除组件）。点击“完成”或按 Esc 退出并回到管理器面板。
+  编辑层 UI 使用 DTK 原生控件：顶部工具条与实例名标签是 `DBlurEffectWidget`
+  （`BehindWindowBlend` + `AutoColor`，蒙层透明度/圆角与右侧管理器面板一致），
+  文字是 `DLabel`，“完成”是 `DSuggestButton`，移除按钮是 `DWindowCloseButton`；
+  只有组件外框是编辑层按语义画的高亮框。
   命中检测与编辑框大小取自插件 `metadata.json` 的 `Plugin.Width` / `Plugin.Height`
   （缺省 300×128）。
-- **生命周期**：管理器启动时（登录自启动 `--hidden`）会按插件目录是否存在
-  `placement.json` 自动拉起已放置的小组件，并带上 `QML_XHR_ALLOW_FILE_READ=1`；
-  未放置的插件不启动。因此 `dde-desktop-widget-demo` 的安装脚本在检测到本管理器后
-  不再写插件自启动，避免登录后出现两个小组件实例。
-- **位置协议**：`placement.json` 为 `{"x": <中心x>, "y": <中心y>}`（逻辑像素），
-  其余字段管理器会原样保留；本管理器不再使用 `editMode` 字段，
-  旧版本写入的该字段会在首次拖动时被清理。插件需设置
-  `QML_XHR_ALLOW_FILE_READ=1` 才能用 QML 的 XMLHttpRequest 读取该文件
-  （安装脚本的自启动条目和 `scripts/run-demo.sh` 已带上）。
+- **生命周期**：管理器启动时（登录自启动 `--hidden`）扫描实例目录，为每个实例补齐
+  `dde-shell -p` 进程（带该实例的状态文件参数和 `QML_XHR_ALLOW_FILE_READ=1`）；
+  只会清理属于受管插件、但缺少实例参数/读取权限/对应实例文件的残留进程，不会重启
+  仍有效的实例。没有实例的插件类型不会启动，所以 `dde-desktop-widget-demo` 的安装
+  脚本在检测到本管理器后不再写插件自启动，避免登录后出现双实例。
+- **实例状态协议**：`~/.config/dde-plugin-manager/instances/<uuid>.json`，例如
+  `{"id":"<uuid>","pluginId":"org.example.dtkwidget","x":1189,"y":216,"width":300,"height":128,"config":{}}`。
+  `x`/`y` 是中心（逻辑像素），`width`/`height` 是管理器做外框和命中检测用的尺寸，
+  `config` 预留给按实例配置。管理器用 QSaveFile 原子更新 x/y 并保留其他字段。
+  插件 QML 从 `Qt.application.arguments` 中取出 `dde-plugin-manager-instance=` 参数
+  （file URL）用 XMLHttpRequest 读取，每 30 ms 应用一次；未带该参数时（单独运行
+  demo）退回插件目录的旧 `placement.json`。读取需要
+  `QML_XHR_ALLOW_FILE_READ=1`，管理器/安装脚本已设置。
+- **旧数据迁移**：首次启动会把插件目录里的旧单实例 `placement.json` 迁移为一个实例
+  状态文件，并把旧文件改名为 `placement.json.migrated`。
+- **D-Bus 管理接口**：`Toggle` / `Show` / `Hide`、`SetEditMode(bool)`、
+  `AddInstance(pluginId, x, y)`（x/y 为中心，逻辑像素）、
+  `RemoveInstance(instanceId)`（关闭对应进程并删除状态文件）。
 
 ## 界面与行为
 
@@ -87,6 +104,11 @@ libdde-shell-dev libgio-qt-dev extra-cmake-modules cmake pkg-config`。
 ## 已知限制
 
 - 仅管理第三方桌面插件，不列出也不修改系统 applet
+- 实例外框/命中尺寸取插件 metadata 的 `Plugin.Width` / `Plugin.Height`，插件 QML
+  的 `width`/`height` 需要与之一致
+- 跨屏拖动暂不支持（管理器把实例限制在当前屏内）
+- 插件 QML 需要读取 `Qt.application.arguments` 中的
+  `dde-plugin-manager-instance=...` 参数才能参与多实例；旧版 demo 不兼容
 - 未包含多语言翻译（沿用源项目 tr() 占位，未生成 qm）
 
 ## License

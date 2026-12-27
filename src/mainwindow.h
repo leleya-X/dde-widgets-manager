@@ -100,6 +100,16 @@ public Q_SLOTS:
      * \~chinese \brief 进入/退出桌面编辑模式（供桌面右键菜单、脚本等外部入口调用）
      */
     void SetEditMode(bool on);
+    /*!
+     * \~chinese \name AddInstance
+     * \~chinese \brief 在桌面坐标（中心，逻辑像素）创建一个小组件实例
+     */
+    void AddInstance(const QString &pluginId, int x, int y);
+    /*!
+     * \~chinese \name RemoveInstance
+     * \~chinese \brief 移除一个小组件实例（关闭进程并删除实例状态文件）
+     */
+    void RemoveInstance(const QString &instanceId);
 
 Q_SIGNALS: // SIGNALS
     void clipboardVisibleChanged(bool visible);
@@ -182,8 +192,11 @@ private:
      */
     void setFocusToItem(int row, bool focusCloseButton = false);
     void placeWidgetAt(ItemData *item, const QPoint &pos);
-    void spawnWidget(ItemData *item);
-    void startPlacedWidgets();
+    ItemData *itemForPlugin(const QString &pluginId) const;
+    bool addInstanceAt(ItemData *item, const QPoint &center);
+    void removeInstance(const QString &instanceId);
+    void migrateLegacyPlacements();
+    void syncInstanceProcesses();
     void setEditMode(bool on);
     void createEditOverlays();
     void destroyEditOverlays();
