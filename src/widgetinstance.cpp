@@ -148,4 +148,30 @@ bool writeCenter(const QString &stateFile, const QPointF &center)
     return out.commit();
 }
 
+QJsonObject config(const QString &stateFile)
+{
+    QFile file(stateFile);
+    if (!file.open(QIODevice::ReadOnly))
+        return {};
+    return QJsonDocument::fromJson(file.readAll()).object()
+            .value(QStringLiteral("config")).toObject();
+}
+
+bool writeConfig(const QString &stateFile, const QJsonObject &config)
+{
+    QJsonObject obj;
+    QFile in(stateFile);
+    if (in.open(QIODevice::ReadOnly)) {
+        obj = QJsonDocument::fromJson(in.readAll()).object();
+        in.close();
+    }
+    obj.insert(QStringLiteral("config"), config);
+
+    QSaveFile out(stateFile);
+    if (!out.open(QIODevice::WriteOnly))
+        return false;
+    out.write(QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    return out.commit();
+}
+
 } // namespace WidgetInstances

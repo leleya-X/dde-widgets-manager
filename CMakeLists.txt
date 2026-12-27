@@ -50,6 +50,7 @@ add_executable(dde-plugin-manager
     src/widgetinstance.cpp
     src/plugininstaller.cpp
     src/componentpackage.cpp
+    src/widgetconfigdialog.cpp
     src/desktopeditoverlay.cpp
     src/desktopedittoolbar.cpp
     src/pluginmodel.cpp

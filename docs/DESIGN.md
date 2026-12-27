@@ -31,3 +31,6 @@ deepin-community/dde-clipboard）源码后做最小改动：
 7. 额外构建一个 dde-file-manager 扩展库 `libdde-plugin-manager-dfm-extension.so`
    （`src/dfmextension.cpp`），安装到文件管理器扩展目录。桌面空白处右键菜单的
    “编辑小组件”（无图标）会启动或显示 `dde-plugin-manager` 主界面
+8. 编辑模式每个实例增加“配置<组件名>”入口，设置界面使用 DTK
+   `DSettingsDialog`，读取插件目录 `settings.json`（DTK DSettings JSON），把值
+   写入该实例状态文件的 `config` 嵌套对象；插件 QML 读取并应用

@@ -10,6 +10,7 @@
 #include "desktopedittoolbar.h"
 #include "plugininstaller.h"
 #include "componentpackage.h"
+#include "widgetconfigdialog.h"
 
 #include <QLabel>
 #include <QPushButton>
@@ -44,6 +45,7 @@
 #include <DDciIcon>
 #include <DConfig>
 #include <DFloatingMessage>
+#include <DDialog>
 
 #include "itemwidget.h"
 
@@ -1191,6 +1193,49 @@ void MainWindow::removeInstance(const QString &instanceId)
         refreshEditOverlay();
 }
 
+void MainWindow::openWidgetConfig(const QString &instanceId, QWidget *parentOverlay)
+{
+    WidgetInstance instance;
+    bool found = false;
+    for (const WidgetInstance &candidate : WidgetInstances::loadAll()) {
+        if (candidate.id == instanceId) {
+            instance = candidate;
+            found = true;
+            break;
+        }
+    }
+    if (!found) {
+        qWarning() << "configure requested for unknown widget instance" << instanceId;
+        return;
+    }
+
+    ItemData *item = itemForPlugin(instance.pluginId);
+    if (!item) {
+        qWarning() << "configure requested for unknown plugin" << instance.pluginId;
+        return;
+    }
+
+    const QString title = tr("配置%1").arg(item->title());
+    const QString settingsFile = QDir(item->path).absoluteFilePath(QStringLiteral("settings.json"));
+    if (!QFileInfo::exists(settingsFile)) {
+        DDialog dialog(parentOverlay);
+        dialog.setTitle(title);
+        dialog.setMessage(tr("这个组件没有可配置项"));
+        dialog.addButton(tr("确定"), true);
+        dialog.exec();
+        return;
+    }
+
+    QString error;
+    if (!WidgetConfigDialog::open(parentOverlay, title, settingsFile, instance.stateFile, &error)) {
+        DDialog dialog(parentOverlay);
+        dialog.setTitle(title);
+        dialog.setMessage(error.isEmpty() ? tr("无法打开组件设置") : error);
+        dialog.addButton(tr("确定"), true);
+        dialog.exec();
+    }
+}
+
 void MainWindow::migrateLegacyPlacements()
 {
     for (ItemData *item : m_model->data()) {
@@ -1307,6 +1352,10 @@ void MainWindow::createEditOverlays()
         connect(overlay, &DesktopEditOverlay::removeRequested, this, [this](const QString &id) {
             removeInstance(id);
         });
+        connect(overlay, &DesktopEditOverlay::configureRequested, this,
+                [this, overlay](const QString &id) {
+                    openWidgetConfig(id, overlay);
+                });
         overlay->setWidgets(editWidgetsForScreen(screen));
         overlay->show();
         m_editOverlays.append(overlay);

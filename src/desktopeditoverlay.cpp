@@ -86,8 +86,13 @@ void DesktopEditOverlay::rebuildChrome()
         button->hide();
         button->deleteLater();
     }
+    for (DCommandLinkButton *button : m_configButtons) {
+        button->hide();
+        button->deleteLater();
+    }
     m_nameLabels.clear();
     m_closeButtons.clear();
+    m_configButtons.clear();
 
     for (const WidgetInfo &widget : m_widgets) {
         // 每个实例常驻的原生名字标签：普通 DTK DLabel，工具提示配色，不转发鼠标
@@ -112,6 +117,18 @@ void DesktopEditOverlay::rebuildChrome()
             Q_EMIT removeRequested(id);
         });
         m_closeButtons.append(button);
+
+        // 每个实例的设置入口：复用 DTK DSettingsDialog 读取插件 settings.json
+        const QString displayName = widget.name.isEmpty() ? widget.id : widget.name;
+        auto *configButton = new DCommandLinkButton(tr("配置%1").arg(displayName), this);
+        configButton->setFocusPolicy(Qt::NoFocus);
+        configButton->setCursor(Qt::PointingHandCursor);
+        configButton->setAttribute(Qt::WA_NoMousePropagation, true);
+        configButton->setToolTip(tr("配置%1").arg(displayName));
+        connect(configButton, &QAbstractButton::clicked, this, [this, id = widget.id](bool) {
+            Q_EMIT configureRequested(id);
+        });
+        m_configButtons.append(configButton);
     }
 }
 
@@ -199,7 +216,8 @@ void DesktopEditOverlay::writePlacement(const WidgetInfo &widget)
 void DesktopEditOverlay::updateChrome()
 {
     for (int i = 0; i < m_widgets.size(); ++i) {
-        if (i >= m_nameLabels.size() || i >= m_closeButtons.size())
+        if (i >= m_nameLabels.size() || i >= m_closeButtons.size()
+                || i >= m_configButtons.size())
             break;
 
         const QRect wr = localRect(m_widgets.at(i).rect);
@@ -207,15 +225,45 @@ void DesktopEditOverlay::updateChrome()
         DLabel *label = m_nameLabels.at(i);
         label->adjustSize();
         const int labelMargin = QFontMetrics(label->font()).height() / 4;
+
+        DCommandLinkButton *configButton = m_configButtons.at(i);
+        configButton->resize(configButton->sizeHint());
+
+        int configX = wr.x() + (wr.width() - configButton->width()) / 2;
+        int configY = wr.y() + wr.height() + labelMargin;
+        bool configAbove = false;
+        if (configY + configButton->height() > height()) {
+            const int aboveY = wr.y() - configButton->height() - labelMargin;
+            if (aboveY >= 0) {
+                configY = aboveY;
+                configAbove = true;
+            } else {
+                // 上下都放不下时退到组件底部内侧
+                configY = wr.y() + wr.height() - configButton->height() - labelMargin;
+            }
+        }
+        configX = qBound(0, configX, qMax(0, width() - configButton->width()));
+        configY = qBound(0, configY, qMax(0, height() - configButton->height()));
+
         int nameX = wr.x() + labelMargin;
         int nameY = wr.y() - label->height() - labelMargin;
-        if (nameY < 0)
+        if (configAbove) {
+            // “配置XXX”占用了组件上方时，名称标签继续放在它上方；仍放不下则收进组件顶部
+            nameY = configY - label->height() - labelMargin;
+            if (nameY < 0)
+                nameY = wr.y() + labelMargin;
+        } else if (nameY < 0) {
             nameY = wr.y() + labelMargin;
+        }
         nameX = qBound(0, nameX, qMax(0, width() - label->width()));
         nameY = qBound(0, nameY, qMax(0, height() - label->height()));
         label->move(nameX, nameY);
         label->show();
         label->raise();
+
+        configButton->move(configX, configY);
+        configButton->show();
+        configButton->raise();
 
         DIconButton *button = m_closeButtons.at(i);
         // 关键：按钮现在是自适应尺寸，必须先把尺寸落到 sizeHint 再算位置。

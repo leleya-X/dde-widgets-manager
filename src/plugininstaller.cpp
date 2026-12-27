@@ -8,6 +8,7 @@
 #include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonParseError>
@@ -271,6 +272,26 @@ bool validatePluginDir(const QString &dir, PluginComponent *component, QString *
         if (error)
             *error = QStringLiteral("Plugin.Url 指向的 QML 入口不存在或位于插件目录之外：%1").arg(url);
         return false;
+    }
+
+    // 可选的标准配置描述（DTK DSettings JSON）
+    const QString settingsFile = QDir(absoluteDir).absoluteFilePath(QStringLiteral("settings.json"));
+    if (QFileInfo::exists(settingsFile)) {
+        QFile settings(settingsFile);
+        if (!settings.open(QIODevice::ReadOnly)) {
+            if (error)
+                *error = QStringLiteral("settings.json 无法读取");
+            return false;
+        }
+        QJsonParseError settingsError;
+        const QJsonDocument settingsDoc = QJsonDocument::fromJson(settings.readAll(), &settingsError);
+        if (settingsError.error != QJsonParseError::NoError || !settingsDoc.isObject()
+                || !settingsDoc.object().value(QStringLiteral("groups")).isArray()
+                || settingsDoc.object().value(QStringLiteral("groups")).toArray().isEmpty()) {
+            if (error)
+                *error = QStringLiteral("settings.json 不是合法的 DTK 设置描述");
+            return false;
+        }
     }
 
     component->id = id;

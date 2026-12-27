@@ -197,6 +197,7 @@ private:
     bool cardDragGuardActive() const;
     void installNewPlugin();
     void uninstallPlugin(const QString &pluginId);
+    void openWidgetConfig(const QString &instanceId, QWidget *parentOverlay);
     ItemData *itemForPlugin(const QString &pluginId) const;
     bool addInstanceAt(ItemData *item, const QPoint &center);
     void removeInstance(const QString &instanceId);
