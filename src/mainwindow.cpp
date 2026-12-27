@@ -18,6 +18,7 @@
 #include <QKeyEvent>
 #include <QScrollBar>
 #include <QScreen>
+#include <QScopeGuard>
 #include <QGuiApplication>
 #include <QPropertyAnimation>
 #include <QSequentialAnimationGroup>
@@ -1217,6 +1218,18 @@ void MainWindow::openWidgetConfig(const QString &instanceId, QWidget *parentOver
 
     const QString title = tr("配置%1").arg(item->title());
     const QString settingsFile = QDir(item->path).absoluteFilePath(QStringLiteral("settings.json"));
+
+    // 配置窗口是普通顶层窗口；编辑模式的“完成”工具条在 LayerOverlay 层，
+    // 会一直压在普通窗口上方。打开配置期间先收起工具条，关闭后恢复。
+    for (DesktopEditToolbar *toolbar : m_editToolbars)
+        toolbar->hide();
+    auto restoreToolbars = qScopeGuard([this]() {
+        if (!m_editMode)
+            return;
+        for (DesktopEditToolbar *toolbar : m_editToolbars)
+            toolbar->show();
+    });
+
     if (!QFileInfo::exists(settingsFile)) {
         DDialog dialog(parentOverlay);
         dialog.setTitle(title);

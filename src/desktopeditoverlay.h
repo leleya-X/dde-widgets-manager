@@ -6,8 +6,6 @@
 
 #include <DLabel>
 #include <DIconButton>
-#include <DCommandLinkButton>
-#include <DBlurEffectWidget>
 
 #include <QList>
 #include <QPointF>
@@ -15,6 +13,7 @@
 #include <QWidget>
 
 class QScreen;
+class DesktopEditConfigPanel;
 
 /*!
  * \brief 桌面编辑模式的输入层（对应 KDE Plasma 桌面编辑模式里的 containment）。
@@ -26,8 +25,9 @@ class QScreen;
  * 编辑层的界面元素全部使用 DTK 原生控件：顶部“完成”工具条是独立的
  * DesktopEditToolbar 顶层 DBlurEffectWidget 窗口；本窗口提供全屏输入层、
  * 每个实例的 DLabel 名标签、默认 DIconButton 移除按钮，以及底部的
- * “配置<组件名>”入口（底部不够时放到顶部）。配置入口自身也使用与“完成”
- * 工具条一致的 DBlurEffectWidget 面板底（模糊/底色、透明度、圆角）。
+ * “配置<组件名>”入口（底部不够时放到顶部）。配置入口的框体是独立的顶层
+ * DesktopEditConfigPanel 小窗口，和“完成”工具条一样只模糊自身范围；按钮仍
+ * 是原来的 DTK DCommandLinkButton。
  */
 class DesktopEditOverlay : public QWidget
 {
@@ -41,6 +41,7 @@ public:
     };
 
     explicit DesktopEditOverlay(QScreen *screen, QWidget *parent = nullptr);
+    ~DesktopEditOverlay() override;
 
     QScreen *targetScreen() const { return m_screen; }
     void setWidgets(const QList<WidgetInfo> &widgets);
@@ -58,6 +59,7 @@ protected:
     void mouseReleaseEvent(QMouseEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
     void showEvent(QShowEvent *event) override;
+    void hideEvent(QHideEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
 
 private:
@@ -68,6 +70,7 @@ private:
     int widgetIndexAt(const QPoint &globalPos) const;
     void updateHover(const QPoint &globalPos);
     void updateChrome();
+    void setConfigPanelsSuppressed(bool suppressed);
     void clampToScreen(QRect &rect) const;
     void writePlacement(const WidgetInfo &widget);
 
@@ -77,11 +80,11 @@ private:
     int m_dragIndex = -1;
     QPointF m_dragOffset;
     bool m_writeWarned = false;
+    bool m_configPanelsSuppressed = false;
 
     QList<Dtk::Widget::DLabel *> m_nameLabels;
     QList<Dtk::Widget::DIconButton *> m_closeButtons;
-    QList<Dtk::Widget::DBlurEffectWidget *> m_configPanels;
-    QList<Dtk::Widget::DCommandLinkButton *> m_configButtons;
+    QList<DesktopEditConfigPanel *> m_configPanels;
     quint8 m_panelMaskAlpha = 204;
     int m_panelRadius = 0;
 };

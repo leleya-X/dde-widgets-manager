@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "desktopeditoverlay.h"
+#include "desktopeditconfigpanel.h"
 #include "widgetinstance.h"
 
 #include <QAbstractButton>
@@ -9,7 +10,7 @@
 #include <QFont>
 #include <QFontMetrics>
 #include <QGuiApplication>
-#include <QHBoxLayout>
+#include <QHideEvent>
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPalette>
@@ -50,6 +51,13 @@ DesktopEditOverlay::DesktopEditOverlay(QScreen *screen, QWidget *parent)
     setupLayerShell();
 }
 
+DesktopEditOverlay::~DesktopEditOverlay()
+{
+    for (DesktopEditConfigPanel *panel : m_configPanels)
+        delete panel;
+    m_configPanels.clear();
+}
+
 void DesktopEditOverlay::setupLayerShell()
 {
     QWindow *handle = windowHandle();
@@ -87,14 +95,13 @@ void DesktopEditOverlay::rebuildChrome()
         button->hide();
         button->deleteLater();
     }
-    for (DBlurEffectWidget *panel : m_configPanels) {
+    for (DesktopEditConfigPanel *panel : m_configPanels) {
         panel->hide();
-        panel->deleteLater();
+        delete panel;
     }
     m_nameLabels.clear();
     m_closeButtons.clear();
     m_configPanels.clear();
-    m_configButtons.clear();
 
     for (const WidgetInfo &widget : m_widgets) {
         // 每个实例常驻的原生名字标签：普通 DTK DLabel，工具提示配色，不转发鼠标
@@ -120,36 +127,22 @@ void DesktopEditOverlay::rebuildChrome()
         });
         m_closeButtons.append(button);
 
-        // 每个实例的设置入口：与顶部“完成”工具条使用同一种 DBlurEffectWidget
-        // 面板底；内部仍然是 DTK 原生 DCommandLinkButton
+        // 每个实例的设置入口：框体是独立的顶层 DBlurEffectWidget 小窗口（与顶部
+        // “完成”工具条同材质），内部仍然使用原来的 DTK DCommandLinkButton
         const QString displayName = widget.name.isEmpty() ? widget.id : widget.name;
-        auto *configPanel = new DBlurEffectWidget(this);
-        configPanel->setBlendMode(DBlurEffectWidget::BehindWindowBlend);
-        configPanel->setMaskColor(DBlurEffectWidget::AutoColor);
-        configPanel->setMaskAlpha(m_panelMaskAlpha);
-        configPanel->setBlurRectXRadius(m_panelRadius);
-        configPanel->setBlurRectYRadius(m_panelRadius);
-        configPanel->setFocusPolicy(Qt::NoFocus);
-
-        auto *configButton = new DCommandLinkButton(tr("配置%1").arg(displayName), configPanel);
-        configButton->setFocusPolicy(Qt::NoFocus);
-        configButton->setCursor(Qt::PointingHandCursor);
-        configButton->setAttribute(Qt::WA_NoMousePropagation, true);
-        configButton->setToolTip(tr("配置%1").arg(displayName));
-        connect(configButton, &QAbstractButton::clicked, this, [this, id = widget.id](bool) {
+        auto *configPanel = new DesktopEditConfigPanel(m_screen,
+                                                       tr("配置%1").arg(displayName),
+                                                       widget.id);
+        configPanel->setPanelStyle(m_panelMaskAlpha, m_panelRadius);
+        connect(configPanel, &DesktopEditConfigPanel::configureRequested, this,
+                [this, id = widget.id]() {
+            // 设置窗口是普通顶层窗口；配置框是 LayerOverlay 顶层面板，先隐藏，
+            // 避免它一直压在设置窗口上面；设置窗口关闭后再恢复显示。
+            setConfigPanelsSuppressed(true);
             Q_EMIT configureRequested(id);
+            setConfigPanelsSuppressed(false);
         });
-        auto *configLayout = new QHBoxLayout(configPanel);
-        const int configFontHeight = QFontMetrics(configButton->font()).height();
-        const int configPaddingX = qMax(1, configFontHeight / 4);
-        const int configPaddingY = qMax(1, configFontHeight / 8);
-        configLayout->setContentsMargins(configPaddingX, configPaddingY,
-                                         configPaddingX, configPaddingY);
-        configLayout->setSpacing(0);
-        configLayout->setSizeConstraint(QLayout::SetFixedSize);
-        configLayout->addWidget(configButton);
         m_configPanels.append(configPanel);
-        m_configButtons.append(configButton);
     }
 }
 
@@ -167,11 +160,14 @@ void DesktopEditOverlay::setPanelStyle(quint8 maskAlpha, int radius)
 {
     m_panelMaskAlpha = maskAlpha;
     m_panelRadius = qMax(0, radius);
-    for (DBlurEffectWidget *panel : m_configPanels) {
-        panel->setMaskAlpha(m_panelMaskAlpha);
-        panel->setBlurRectXRadius(m_panelRadius);
-        panel->setBlurRectYRadius(m_panelRadius);
-    }
+    for (DesktopEditConfigPanel *panel : m_configPanels)
+        panel->setPanelStyle(m_panelMaskAlpha, m_panelRadius);
+}
+
+void DesktopEditOverlay::setConfigPanelsSuppressed(bool suppressed)
+{
+    m_configPanelsSuppressed = suppressed;
+    updateChrome();
 }
 
 void DesktopEditOverlay::showEvent(QShowEvent *event)
@@ -180,6 +176,13 @@ void DesktopEditOverlay::showEvent(QShowEvent *event)
         setGeometry(m_screen->geometry());
     QWidget::showEvent(event);
     updateChrome();
+}
+
+void DesktopEditOverlay::hideEvent(QHideEvent *event)
+{
+    for (DesktopEditConfigPanel *panel : m_configPanels)
+        panel->hide();
+    QWidget::hideEvent(event);
 }
 
 void DesktopEditOverlay::resizeEvent(QResizeEvent *event)
@@ -249,7 +252,7 @@ void DesktopEditOverlay::updateChrome()
 {
     for (int i = 0; i < m_widgets.size(); ++i) {
         if (i >= m_nameLabels.size() || i >= m_closeButtons.size()
-                || i >= m_configPanels.size() || i >= m_configButtons.size())
+                || i >= m_configPanels.size())
             break;
 
         const QRect wr = localRect(m_widgets.at(i).rect);
@@ -258,24 +261,24 @@ void DesktopEditOverlay::updateChrome()
         label->adjustSize();
         const int labelMargin = QFontMetrics(label->font()).height() / 4;
 
-        DBlurEffectWidget *configPanel = m_configPanels.at(i);
-        configPanel->resize(configPanel->sizeHint());
+        DesktopEditConfigPanel *configPanel = m_configPanels.at(i);
+        const QSize configSize = configPanel->sizeHint();
 
-        int configX = wr.x() + (wr.width() - configPanel->width()) / 2;
+        int configX = wr.x() + (wr.width() - configSize.width()) / 2;
         int configY = wr.y() + wr.height() + labelMargin;
         bool configAbove = false;
-        if (configY + configPanel->height() > height()) {
-            const int aboveY = wr.y() - configPanel->height() - labelMargin;
+        if (configY + configSize.height() > height()) {
+            const int aboveY = wr.y() - configSize.height() - labelMargin;
             if (aboveY >= 0) {
                 configY = aboveY;
                 configAbove = true;
             } else {
                 // 上下都放不下时退到组件底部内侧
-                configY = wr.y() + wr.height() - configPanel->height() - labelMargin;
+                configY = wr.y() + wr.height() - configSize.height() - labelMargin;
             }
         }
-        configX = qBound(0, configX, qMax(0, width() - configPanel->width()));
-        configY = qBound(0, configY, qMax(0, height() - configPanel->height()));
+        configX = qBound(0, configX, qMax(0, width() - configSize.width()));
+        configY = qBound(0, configY, qMax(0, height() - configSize.height()));
 
         int nameX = wr.x() + labelMargin;
         int nameY = wr.y() - label->height() - labelMargin;
@@ -293,14 +296,13 @@ void DesktopEditOverlay::updateChrome()
         label->show();
         label->raise();
 
-        configPanel->move(configX, configY);
-        // DBlurEffectWidget(BehindWindowBlend) 移动子控件时不会刷新窗口管理器的
-        // 模糊区域；拖动期间先隐藏，落点后重新 show，showEvent 会以新位置刷新。
-        if (m_dragIndex >= 0) {
+        // 配置框和顶部“完成”工具条一样是独立的小顶层窗口；这里只设置它在当前
+        // 屏幕上的位置。设置窗口打开期间先隐藏，避免压在标准对话框上。
+        configPanel->setTargetPosition(QPoint(configX, configY));
+        if (!isVisible() || m_configPanelsSuppressed) {
             configPanel->hide();
         } else {
             configPanel->show();
-            configPanel->raise();
         }
 
         DIconButton *button = m_closeButtons.at(i);
