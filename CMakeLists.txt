@@ -45,6 +45,7 @@ add_executable(dde-plugin-manager
     src/iconbutton.cpp
     src/tipswidget.cpp
     src/itemdata.cpp
+    src/droptarget.cpp
     src/pluginmodel.cpp
     src/displaymanager/displaymanager.cpp
     src/resources.qrc

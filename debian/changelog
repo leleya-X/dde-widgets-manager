@@ -1,3 +1,15 @@
+dde-plugin-manager (1.0.4) unstable; urgency=medium
+
+  * Drag now follows dde-file-manager (FileView/CanvasView startDrag):
+    ItemWidget starts a QDrag with QMimeData (application/x-dde-desktop-widget),
+    card screenshot pixmap and center hotspot.
+  * Fullscreen transparent DropTarget (like CanvasView dragEnter/dropEvent)
+    accepts the drag and emits widgetDropped(id, globalPos); MainWindow then
+    writes placement.json and restarts the widget's dde-shell process.
+  * Card labels are transparent for mouse events so drags start on the card.
+
+ -- Deepin Plugin Research Contributors <lux1122@localhost>  Sun, 27 Dec 2026 14:55:00 +0800
+
 dde-plugin-manager (1.0.3) unstable; urgency=medium
 
   * Cards now represent desktop widgets (widget Name/Description from plugin

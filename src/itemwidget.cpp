@@ -10,6 +10,12 @@
 #include <QHBoxLayout>
 #include <QVBoxLayout>
 #include <QSignalBlocker>
+#include <QMouseEvent>
+#include <QApplication>
+#include <QDrag>
+#include <QMimeData>
+#include <QPixmap>
+#include "droptarget.h"
 #include <DFontSizeManager>
 
 #define HoverAlpha 200
@@ -71,6 +77,11 @@ void ItemWidget::initUI()
     DFontSizeManager::instance()->bind(m_nameLabel, DFontSizeManager::T4);
     DFontSizeManager::instance()->bind(m_contentLabel, DFontSizeManager::T8);
     DFontSizeManager::instance()->bind(m_statusLabel, DFontSizeManager::T8);
+
+    // 鼠标事件统一由卡片本身接收，用于拖拽
+    m_nameLabel->setAttribute(Qt::WA_TransparentForMouseEvents, true);
+    m_contentLabel->setAttribute(Qt::WA_TransparentForMouseEvents, true);
+    m_statusLabel->setAttribute(Qt::WA_TransparentForMouseEvents, true);
 }
 
 void ItemWidget::initData(QPointer<ItemData> data)
@@ -161,6 +172,51 @@ void ItemWidget::focusOutEvent(QFocusEvent *event)
         onHoverStateChanged(false);
     }
     return DWidget::focusOutEvent(event);
+}
+
+void ItemWidget::mousePressEvent(QMouseEvent *event)
+{
+    if (event->button() == Qt::LeftButton) {
+        m_pressPos = event->pos();
+        m_dragging = false;
+    }
+    return DWidget::mousePressEvent(event);
+}
+
+void ItemWidget::mouseMoveEvent(QMouseEvent *event)
+{
+    if ((event->buttons() & Qt::LeftButton) && !m_dragging
+        && (event->pos() - m_pressPos).manhattanLength() > QApplication::startDragDistance()) {
+        m_dragging = true;
+        startDrag();
+    }
+    return DWidget::mouseMoveEvent(event);
+}
+
+void ItemWidget::startDrag()
+{
+    if (!m_data)
+        return;
+
+    // 对照 dde-file-manager FileView::startDrag / CanvasView::startDrag：
+    // QMimeData + 卡片截图 QPixmap + 中心热点 + drag->exec
+    auto *mime = new QMimeData;
+    mime->setData(DropTarget::mimeType(), m_data->id.toUtf8());
+    mime->setData(QStringLiteral("application/x-dde-desktop-widget-path"), m_data->path.toUtf8());
+
+    QPixmap pixmap = grab();
+    if (!pixmap.isNull())
+        pixmap = pixmap.scaled(160, 120, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+
+    QDrag *drag = new QDrag(this);
+    drag->setMimeData(mime);
+    drag->setPixmap(pixmap);
+    drag->setHotSpot(QPoint(pixmap.width() / 2, pixmap.height() / 2));
+
+    DropTarget::instance()->showForDrag();
+    drag->exec(Qt::CopyAction, Qt::CopyAction);
+    DropTarget::instance()->hideAfterDrag();
+    m_dragging = false;
 }
 
 void ItemWidget::paintEvent(QPaintEvent *event)

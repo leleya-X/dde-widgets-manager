@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "mainwindow.h"
+#include "droptarget.h"
 #include "displaymanager.h"
 #include "constants.h"
 
@@ -512,17 +513,17 @@ void MainWindow::initConnect()
         hideAni();
     });
 
-    // 从卡片开始拖拽：记录待放置的小组件，由全局鼠标释放事件决定落点
-    connect(m_listview, &ListView::dragStarted, this, [this](ItemData *item) {
-        m_draggingItem = item;
-    });
-    connect(m_listview, &ListView::dragReleased, this, [this](const QPoint &pos) {
-        if (m_draggingItem) {
-            ItemData *item = m_draggingItem;
-            m_draggingItem.clear();
-            placeWidgetAt(item, pos);
-        }
-    });
+    // 对照文件管理器画布 drop：DropTarget 收到 dropEvent 后按 drop 的 MIME 查找插件并放置
+    connect(DropTarget::instance(), &DropTarget::widgetDropped, this,
+            [this](const QString &pluginId, const QPoint &pos) {
+                const auto items = m_model->data();
+                for (ItemData *item : items) {
+                    if (item->id == pluginId) {
+                        placeWidgetAt(item, pos);
+                        break;
+                    }
+                }
+            });
 
     connect(m_itemDelegate, &ItemDelegate::focusEscapeRequested, this, [this](bool forward) {
         QModelIndex currentIdx = m_listview->currentIndex();

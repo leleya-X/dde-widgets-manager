@@ -9,6 +9,7 @@
 
 #include <QDateTime>
 #include <QPointer>
+#include <QPoint>
 
 #include "itemdata.h"
 
@@ -56,13 +57,20 @@ private:
     double getOpacity() const { return 0.0; }
 
     void paintEvent(QPaintEvent *event) override;
+    void mousePressEvent(QMouseEvent *event) override;
+    void mouseMoveEvent(QMouseEvent *event) override;
     void enterEvent(QEnterEvent *event) override;
     void leaveEvent(QEvent *event) override;
     void focusInEvent(QFocusEvent *event) override;
     void focusOutEvent(QFocusEvent *event) override;
 
 private:
+    void startDrag();
+
+private:
     QPointer<ItemData> m_data;
+    QPoint m_pressPos;
+    bool m_dragging = false;
 
     // title（对应剪切板标题区：小组件名称）
     DLabel *m_nameLabel = nullptr;
