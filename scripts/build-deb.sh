@@ -12,5 +12,7 @@ make -f debian/rules install >/dev/null
 mkdir -p dist
 OUT="dist/dde-plugin-manager_${VERSION}_all.deb"
 dpkg-deb --root-owner-group -b debian/dde-plugin-manager "$OUT" >/dev/null
+make -f debian/rules clean >/dev/null
+
 echo "built: $REPO/$OUT"
 dpkg-deb -I "$OUT" | sed -n '1,25p'

@@ -1,3 +1,19 @@
+dde-plugin-manager (1.0.1) unstable; urgency=medium
+
+  * Fix: force DSG_APP_ID=org.deepin.dde.shell in the launcher so DConfig
+    works when started from the application menu (DDE sets DSG_APP_ID to
+    the desktop file name there, which broke every switch).
+  * UI: rebuild the interface to match dde-clipboard exactly: 300px right
+    side layer-shell panel, 56px title bar (T3 title + 36px action button),
+    280x30 tips bar, 280x200 cards with title strip, centered content,
+    30px status bar, hover alpha 80->200, radius 8.
+  * UI behavior: slide in/out from the right edge (300ms), auto-hide on window
+    deactivate like dde-clipboard, relaunch kills old instance and re-pops.
+  * Data: remove the search box; card shows plugin id, parent, version,
+    path and enable state; switch writes DConfig enable directly.
+
+ -- Deepin Plugin Research Contributors <lux1122@localhost>  Sun, 27 Dec 2026 13:35:00 +0800
+
 dde-plugin-manager (1.0.0) unstable; urgency=medium
 
   * Initial release.

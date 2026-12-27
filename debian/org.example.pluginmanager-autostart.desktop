@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
 Name=DDE Plugin Manager
-Exec=env QML_XHR_ALLOW_FILE_READ=1 /usr/bin/dde-shell -p org.example.pluginmanager
+Exec=/usr/libexec/dde-plugin-manager/start-manager.sh
 OnlyShowIn=DDE;
 X-GNOME-Autostart-enabled=true

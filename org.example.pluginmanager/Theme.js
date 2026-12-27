@@ -1,38 +1,34 @@
 .pragma library
 
-// 设计令牌：HIG + deepin 行云规范落地约定
-// 原则：8px 栅格、克制圆角、语义色取自 DTK 调色板、统一动效时长
+// 数值对齐 dde-clipboard:
+//   dde-clipboard/constants.h
+//   dde-clipboard/mainwindow.cpp  (initUI / geometryChanged)
+//   dde-clipboard/itemwidget.cpp  (initUI / paintEvent)
 
-// 间距（8px 栅格）
-var spacingXs = 4
-var spacingSm = 8
-var spacingMd = 16
-var spacingLg = 24
-var spacingXl = 32
+// 窗口
+var windowWidth = 300
+var windowMargin = 10
+var titleHeight = 56
 
-// 圆角
-var radiusPanel = 18
-var radiusCard = 12
-var radiusControl = 8
+// 卡片
+var itemWidth = 280          // WindowWidth - 2 * WindowMargin
+var itemHeight = 200         // ItemHeight（非文本条目高度）
+var itemMargin = 10          // 卡片左右边距 + 卡片下方间距
+var itemTitleHeight = 36
+var itemStatusBarHeight = 30
+var contentMargin = 21       // 内容区左右边距
+var textContentTopMargin = 20
+var textLineSpacing = 8
+var closeButtonSize = 24     // ItemTitleHeight * 2 / 3
+var itemRadius = 8
 
-// 尺寸
-var rowHeight = 68
-var controlHeight = 36
-var windowWidth = 780
-var windowHeight = 600
+// 提示条 TipsWidget
+var tipWidth = 280
+var tipHeight = 30
+var tipRadius = 6
 
-// 动效（毫秒）
-var durationFast = 120
-var durationNormal = 200
-
-// 字体（DTK 字阶：t0 最大，t10 最小）
-// 标题 t5，卡片主标题 t7，辅助信息 t9
-
-// 语义色辅助：基于 DTK palette，仅使用透明度叠加，不写死主题色
-function surfaceColor(dark) {
-    return dark ? Qt.rgba(1, 1, 1, 0.06) : Qt.rgba(0, 0, 0, 0.04)
-}
-
-function borderColor(dark) {
-    return dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 0, 0.08)
-}
+// 透明度（0-255，来自 itemwidget.cpp / tipswidget.cpp）
+var hoverAlpha = 200
+var unHoverAlpha = 80
+var titleAlpha = 80
+var tipAlpha = 60

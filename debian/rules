@@ -16,6 +16,7 @@ install: build
 	chmod -R u=rwX,go=rX $(PKGDIR)/usr/share/dde-shell/org.example.pluginmanager
 	install -d $(PKGDIR)/usr/libexec/dde-plugin-manager
 	install -m 755 scripts/scan_applets.py $(PKGDIR)/usr/libexec/dde-plugin-manager/scan_applets.py
+	install -m 755 scripts/start-manager.sh $(PKGDIR)/usr/libexec/dde-plugin-manager/start-manager.sh
 	install -d $(PKGDIR)/usr/bin
 	install -m 755 debian/dde-plugin-manager-scan $(PKGDIR)/usr/bin/dde-plugin-manager-scan
 	install -d $(PKGDIR)/usr/share/applications

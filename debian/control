@@ -13,4 +13,6 @@ Description: DDE plugin manager for dde-shell applets
  A QML-only dde-shell panel plugin that lists installed dde-shell applets
  and toggles their enabled state through DConfig (appid/resource
  org.deepin.dde.shell, subpath /<pluginId>, key enable).
+ The launcher forces DSG_APP_ID=org.deepin.dde.shell so DConfig reads and
+ writes always target the dde-shell applet config namespace.
  Built with DTK controls, HIG and deepin Xingyun design tokens.
