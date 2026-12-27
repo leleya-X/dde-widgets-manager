@@ -53,6 +53,12 @@ IconButton 源码与交互，只把卡片内容换成**桌面插件条目**与�
   移除按钮是常驻的默认 `DIconButton` 关闭按钮。命中检测尺寸取自插件
   `metadata.json` 的 `Plugin.Width` / `Plugin.Height`
   （缺省 300×128）。
+- **桌面右键菜单**：管理器包内包含一个 dde-file-manager 扩展插件
+  （`libdde-plugin-manager-dfm-extension.so`，安装到
+  `/usr/lib/<arch>/dde-file-manager/plugins/extensions/`）。在桌面空白处右键
+  会出现“编辑小组件”，点击后通过 `dde-plugin-manager --hidden --edit`
+  让管理器（已有实例通过 D-Bus `SetEditMode`）直接进入编辑模式。扩展由
+  dde-file-manager 加载，安装/更新后需要重启桌面进程或重新登录才会出现。
 - **生命周期**：管理器启动时（登录自启动 `--hidden`）扫描实例目录，为每个实例补齐
   `dde-shell -p` 进程（带该实例的状态文件参数和 `QML_XHR_ALLOW_FILE_READ=1`）；
   只会清理属于受管插件、但缺少实例参数/读取权限/对应实例文件的残留进程，不会重启
@@ -98,12 +104,14 @@ IconButton 源码与交互，只把卡片内容换成**桌面插件条目**与�
 - 提示条 280×30（可关闭）；列表卡片 280×200，悬停 alpha 80→200
 - 启动显示面板；窗口失活自动隐藏；再次启动通过 D-Bus `org.deepin.dde.PluginManager1.Show` 重新弹出
 - 自启动参数 `--hidden`（仅驻留，不显示面板）
+- `dde-plugin-manager --hidden --edit`：不显示面板，直接进入桌面小组件编辑模式
+  （桌面右键菜单的“编辑小组件”使用该入口）
 
 ## 构建
 
 依赖（Deepin 27）：`qt6-base-dev qt6-base-private-dev qt6-declarative-dev qt6-wayland-dev
 qt6-wayland-private-dev qt6-tools-dev libdtk6core-dev libdtk6gui-dev libdtk6widget-dev
-libdde-shell-dev libgio-qt-dev extra-cmake-modules cmake pkg-config`。
+libdde-shell-dev libdfm-extension-dev libgio-qt-dev extra-cmake-modules cmake pkg-config`。
 
 ```bash
 # 开发构建并运行

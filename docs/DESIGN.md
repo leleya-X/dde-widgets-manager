@@ -28,3 +28,6 @@ deepin-community/dde-clipboard）源码后做最小改动：
 6. 标题栏原“刷新”按钮改为“新插件”（`PluginInstaller` 选择标准插件包并安装到
    用户目录）；卡片左上角增加“卸载”，组件包归属记录在
    `~/.config/dde-plugin-manager/packages/`
+7. 额外构建一个 dde-file-manager 扩展库 `libdde-plugin-manager-dfm-extension.so`
+   （`src/dfmextension.cpp`），安装到文件管理器扩展目录。桌面空白处右键菜单的
+   “编辑小组件”会拉起 `dde-plugin-manager --hidden --edit`，由管理器进入编辑模式

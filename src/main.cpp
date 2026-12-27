@@ -12,6 +12,7 @@
 #include <QCommandLineParser>
 #include <QDBusConnection>
 #include <QDBusInterface>
+#include <QTimer>
 #include <unistd.h>
 
 DWIDGET_USE_NAMESPACE
@@ -30,11 +31,13 @@ int main(int argc, char *argv[])
     app->setApplicationVersion("1.0.1");
 
     QCommandLineOption hiddenOption("hidden", "start without showing the panel");
+    QCommandLineOption editOption("edit", "enter desktop widget edit mode");
     QCommandLineParser parser;
     parser.setApplicationDescription("DDE Plugin Manager");
     parser.addVersionOption();
     parser.addHelpOption();
     parser.addOption(hiddenOption);
+    parser.addOption(editOption);
     parser.process(*app);
 
     app->loadTranslator();
@@ -44,8 +47,12 @@ int main(int argc, char *argv[])
         QDBusInterface iface(DBusClipBoardService, DBusClipBoardPath,
                              QStringLiteral("org.deepin.dde.PluginManager1"),
                              QDBusConnection::sessionBus());
-        if (iface.isValid())
-            iface.call(QStringLiteral("Show"));
+        if (iface.isValid()) {
+            if (parser.isSet(editOption))
+                iface.call(QStringLiteral("SetEditMode"), true);
+            else if (!parser.isSet(hiddenOption))
+                iface.call(QStringLiteral("Show"));
+        }
         return 0;
     }
 
@@ -62,8 +69,13 @@ int main(int argc, char *argv[])
     }
     connection.registerObject(DBusClipBoardPath, &w);
 
-    if (!parser.isSet(hiddenOption))
+    if (parser.isSet(editOption)) {
+        QTimer::singleShot(0, &w, [&w]() {
+            w.SetEditMode(true);
+        });
+    } else if (!parser.isSet(hiddenOption)) {
         w.showAni();
+    }
 
     return app->exec();
 }
