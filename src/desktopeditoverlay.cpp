@@ -7,6 +7,7 @@
 #include <QAbstractButton>
 #include <QDebug>
 #include <QFont>
+#include <QFontMetrics>
 #include <QGuiApplication>
 #include <QKeyEvent>
 #include <QMouseEvent>
@@ -27,9 +28,6 @@ namespace {
 // 编辑层放在 LayerButtom：高于桌面图标画布/壁纸/小组件（LayerBackground），
 // 低于普通应用窗口（layer-shell 语义：background < buttom < normal < top < overlay），
 // 因此编辑桌面时不会挡住正在使用的应用窗口。
-constexpr int NameGap = 6;
-constexpr int ChromeMargin = 8;
-constexpr int CloseButtonSize = 24;
 }
 
 DesktopEditOverlay::DesktopEditOverlay(QScreen *screen, QWidget *parent)
@@ -100,15 +98,13 @@ void DesktopEditOverlay::rebuildChrome()
         label->setAutoFillBackground(true);
         label->setBackgroundRole(QPalette::ToolTipBase);
         label->setForegroundRole(QPalette::ToolTipText);
-        label->setMargin(4);
         label->setAlignment(Qt::AlignCenter);
         DFontSizeManager::instance()->bind(label, DFontSizeManager::T8, QFont::Medium);
+        label->setMargin(QFontMetrics(label->font()).height() / 4);
         m_nameLabels.append(label);
 
         // 每个实例常驻的移除按钮：DTK 原生 DIconButton（圆形红底 + 原生关闭图标）
         auto *button = new DIconButton(DStyle::SP_CloseButton, this);
-        button->setFixedSize(CloseButtonSize, CloseButtonSize);
-        button->setIconSize(QSize(16, 16));
         button->setFocusPolicy(Qt::NoFocus);
         button->setCursor(Qt::PointingHandCursor);
         button->setToolTip(tr("移除小组件"));
@@ -216,10 +212,11 @@ void DesktopEditOverlay::updateChrome()
 
         DLabel *label = m_nameLabels.at(i);
         label->adjustSize();
-        int nameX = wr.left() + ChromeMargin;
-        int nameY = wr.top() - label->height() - NameGap;
+        const int labelMargin = QFontMetrics(label->font()).height() / 4;
+        int nameX = wr.x() + labelMargin;
+        int nameY = wr.y() - label->height() - labelMargin;
         if (nameY < 0)
-            nameY = wr.top() + ChromeMargin;
+            nameY = wr.y() + labelMargin;
         nameX = qBound(0, nameX, qMax(0, width() - label->width()));
         nameY = qBound(0, nameY, qMax(0, height() - label->height()));
         label->move(nameX, nameY);
@@ -227,8 +224,9 @@ void DesktopEditOverlay::updateChrome()
         label->raise();
 
         DIconButton *button = m_closeButtons.at(i);
-        int closeX = wr.right() - ChromeMargin - button->width() + 1;
-        int closeY = wr.top() + ChromeMargin;
+        const int buttonMargin = button->height() / 4;
+        int closeX = wr.x() + wr.width() - buttonMargin - button->width();
+        int closeY = wr.y() + buttonMargin;
         closeX = qBound(0, closeX, qMax(0, width() - button->width()));
         closeY = qBound(0, closeY, qMax(0, height() - button->height()));
         button->move(closeX, closeY);

@@ -6,6 +6,8 @@
 #include <QFont>
 #include <QGuiApplication>
 #include <QHBoxLayout>
+#include <QLayout>
+#include <QResizeEvent>
 #include <QScreen>
 #include <QShowEvent>
 #include <QWindow>
@@ -15,12 +17,6 @@
 #include <dde-shell/dlayershellwindow.h>
 
 DWIDGET_USE_NAMESPACE
-
-namespace {
-constexpr int ToolbarTopMargin = 16;
-constexpr int ToolbarHeight = 56;
-constexpr int ToolbarMinWidth = 360;
-}
 
 DesktopEditToolbar::DesktopEditToolbar(QScreen *screen, QWidget *parent)
     : DBlurEffectWidget(parent)
@@ -39,8 +35,8 @@ DesktopEditToolbar::DesktopEditToolbar(QScreen *screen, QWidget *parent)
     setMaskColor(DBlurEffectWidget::AutoColor);
 
     auto *layout = new QHBoxLayout(this);
-    layout->setContentsMargins(20, 10, 12, 10);
-    layout->setSpacing(16);
+    // 工具条完全由内容决定大小：不写死宽高/最小宽度，也不再额外撑出空白
+    layout->setSizeConstraint(QLayout::SetFixedSize);
 
     m_label = new DLabel(tr("拖动桌面小组件调整位置"), this);
     m_label->setFocusPolicy(Qt::NoFocus);
@@ -49,16 +45,13 @@ DesktopEditToolbar::DesktopEditToolbar(QScreen *screen, QWidget *parent)
 
     m_doneButton = new IconButton(tr("完成"), this);
     m_doneButton->setFocusPolicy(Qt::StrongFocus);
-    m_doneButton->setFixedHeight(36);
     m_doneButton->setBackOpacity(200);
-    m_doneButton->setRadius(8);
     layout->addWidget(m_doneButton, 0, Qt::AlignVCenter);
     connect(m_doneButton, &IconButton::clicked, this, [this]() {
         Q_EMIT exitRequested();
     });
 
-    const int width = qMax(ToolbarMinWidth, sizeHint().width());
-    setFixedSize(width, ToolbarHeight);
+    adjustSize();
 
     m_windowHandle = new DPlatformWindowHandle(this, this);
     applyStyle();
@@ -88,10 +81,24 @@ void DesktopEditToolbar::setupLayerShell()
     layerShell->setExclusiveZone(0);
     layerShell->setKeyboardInteractivity(ds::DLayerShellWindow::KeyboardInteractivityNone);
     layerShell->setScope(QStringLiteral("dde-plugin-manager/desktop-edit-toolbar"));
-    layerShell->setTopMargin(ToolbarTopMargin);
-    // layer-shell 没有“水平居中”锚点，用左边距把固定宽度的工具条摆到屏幕顶部中间
-    const int leftMargin = qMax(0, (m_screen->geometry().width() - width()) / 2);
-    layerShell->setLeftMargin(leftMargin);
+    m_layerShellReady = true;
+    updateLayerShellMargins();
+}
+
+void DesktopEditToolbar::updateLayerShellMargins()
+{
+    if (!m_layerShellReady || !m_screen)
+        return;
+    QWindow *handle = windowHandle();
+    if (!handle)
+        return;
+    auto *layerShell = ds::DLayerShellWindow::get(handle);
+    if (!layerShell)
+        return;
+
+    // 位置/间距都按工具条自身尺寸推算，不写死像素值；宽度变化（字体/语言）时会重新居中
+    layerShell->setTopMargin(height() / 4);
+    layerShell->setLeftMargin(qMax(0, (m_screen->geometry().width() - width()) / 2));
 }
 
 void DesktopEditToolbar::applyStyle()
@@ -111,4 +118,10 @@ void DesktopEditToolbar::setPanelStyle(quint8 maskAlpha, int radius)
 void DesktopEditToolbar::showEvent(QShowEvent *event)
 {
     DBlurEffectWidget::showEvent(event);
+}
+
+void DesktopEditToolbar::resizeEvent(QResizeEvent *event)
+{
+    DBlurEffectWidget::resizeEvent(event);
+    updateLayerShellMargins();
 }

@@ -45,8 +45,9 @@ IconButton 源码与交互，只把卡片内容换成**桌面插件条目**与�
   编辑层 UI 使用 DTK 原生控件：顶部“完成”工具条是独立的顶层
   `DBlurEffectWidget` 小窗口（`BehindWindowBlend` + `AutoColor`，蒙层透明度/圆角
   与右侧管理器面板一致）——它是唯一使用毛玻璃材质的编辑元素，全屏编辑层本身
-  不模糊。工具条文字是 `DLabel`，“完成”按钮使用与右侧管理器标题栏按钮相同的
-  `IconButton`（36 高 / backOpacity 200 / 圆角 8）；实例名标签是常驻 `DLabel`，
+  不模糊。工具条文字是 `DLabel`，“完成”按钮使用与右侧管理器标题栏按钮同款的
+  `IconButton`（backOpacity 200、控件默认圆角）；工具条/标签/按钮都不写死宽高，
+  由布局、字体度量和控件 sizeHint 自适应。实例名标签是常驻 `DLabel`，
   移除按钮是常驻 `DIconButton` 的圆形红底关闭按钮。命中检测尺寸取自插件
   `metadata.json` 的 `Plugin.Width` / `Plugin.Height`
   （缺省 300×128）。
