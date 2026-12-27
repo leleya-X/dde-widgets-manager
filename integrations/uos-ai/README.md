@@ -3,7 +3,7 @@
 该目录提供一套可直接安装到小U同学（UOS AI）的插件创建能力：
 
 - **技能**：`skills/dde-plugin-creator`
-  - 显示名称：**DDE 桌面小组件插件创建**
+  - 技能名：`dde-plugin-creator`（中文说明：DDE 桌面小组件插件创建）
   - 作用：按用户需求生成、修改、校验和打包 DDE 桌面小组件插件。
   - 自带脚手架脚本和校验脚本，不依赖第三方 Python 库。
 - **知识库文档**：技能内的 `references/DDE桌面小组件插件快速创建指南.md`
@@ -45,27 +45,23 @@ sudo ./install.sh --system   # 只安装到系统默认技能目录
 
 安装后在小U同学中：
 
-- 打开 **MCP&Skills → 我的Skills**，刷新列表，启用 **DDE 桌面小组件插件创建**。
+- 打开 **MCP&Skills → 我的Skills**，刷新列表，启用 **dde-plugin-creator**。
 - 打开 **AI知识库**，查看《DDE 桌面小组件插件快速创建指南》。
 - 若列表没有即时更新，重启小U同学即可重新加载技能目录。
 
-### 独立技能压缩包
+### 独立 .skill 压缩包
 
 不发布或安装插件管理器 deb 时，可以把这项能力单独打包：
 
 ```bash
 ./make-package.sh
-# 默认生成到仓库上一级目录（工作空间）：
-# dde-plugin-creator-1.0.0.tar.gz
+# 默认生成到仓库上一级目录（工作空间）：dde-plugin-creator.skill
 ```
 
-可用 `--version`、`--output` 修改版本和输出目录。压缩包内包含技能、
-快速创建指南、脚手架/校验脚本和 `install.sh`。解压后：
-
-```bash
-sudo ./install.sh --system     # 系统默认技能目录，所有用户可用
-./install.sh --kb-only         # 可选：把指南导入当前用户的 AI知识库
-```
+可用 `--output` 修改输出目录。`.skill` 是 UOS AI 支持的 Skill 包（ZIP），
+顶层目录为 `dde-plugin-creator/`，包含 `SKILL.md`、参考指南、脚手架/校验脚本和
+`LICENSE`。在小U同学中打开 **设置 → 智能体 Skills → 导入 Skill**，选择该文件，
+技能会安装到 `~/.uos-ai/skills/dde-plugin-creator/`。
 
 ## 快速生成
 

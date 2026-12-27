@@ -30,19 +30,18 @@ AI知识库是按用户保存的数据，deb 不做自动导入。需要时在�
 `./integrations/uos-ai/install.sh --kb-only`，或在小U同学中手动添加
 `/usr/lib/uos-ai-assistant/skills-default/dde-plugin-creator/references/DDE桌面小组件插件快速创建指南.md`。
 
-## 小U技能独立压缩包
+## 小U技能 .skill 包
 
-不通过 deb 分发时，可以把技能单独打包：
+不通过 deb 分发时，可以生成 UOS AI 可直接导入的 `.skill` 包：
 
 ```bash
 ./integrations/uos-ai/make-package.sh
-# 默认输出到仓库上一级目录（工作空间）：
-# dde-plugin-creator-1.0.0.tar.gz
+# 默认输出到仓库上一级目录（工作空间）：dde-plugin-creator.skill
 ```
 
-压缩包包含 `skills/dde-plugin-creator/`、`install.sh`、包内 README 和
-`LICENSE`。解压后 `sudo ./install.sh --system` 安装到系统默认技能目录；
-`./install.sh --kb-only` 把指南导入当前用户的 AI知识库。
+格式与 UOS AI 自带 `skill-creator` 的 `package_skill.py` 一致：ZIP 容器，顶层
+目录为 `dde-plugin-creator/`，内含 `SKILL.md`、`references/`、`scripts/` 和
+`LICENSE`。在小U同学的 **设置 → 智能体 Skills → 导入 Skill** 中选择该文件。
 
 ## 运行行为
 

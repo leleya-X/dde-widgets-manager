@@ -1,3 +1,12 @@
+dde-plugin-manager (1.0.8) unstable; urgency=medium
+
+  * Align the bundled dde-plugin-creator skill with the UOS AI Skill
+    format: use the kebab-case skill name dde-plugin-creator, include
+    LICENSE, and build the directly importable dde-plugin-creator.skill
+    package with integrations/uos-ai/make-package.sh.
+
+ -- Deepin Plugin Research Contributors <lux1122@localhost>  Sun, 27 Dec 2026 20:22:00 +0800
+
 dde-plugin-manager (1.0.7) unstable; urgency=medium
 
   * Install the dde-plugin-creator skill into the UOS AI system default

@@ -335,7 +335,7 @@ tar -czf my-widget.tar.gz org.example.mywidget/
 插件管理器会把 DDE 桌面小组件插件创建技能安装到小U同学的系统默认技能目录
 `/usr/lib/uos-ai-assistant/skills-default/dde-plugin-creator/`。该目录中的技能对本机所有用户可用。
 
-- **技能**：在 **MCP&Skills** 中启用 **DDE 桌面小组件插件创建** 技能后，可以直接描述想要的插件，例如“创建一个显示天气的桌面小组件”，让小U同学帮助生成插件包。
+- **技能**：在 **MCP&Skills** 中启用 **dde-plugin-creator** 技能（DDE 桌面小组件插件创建）后，可以直接描述想要的插件，例如“创建一个显示天气的桌面小组件”，让小U同学帮助生成插件包。
 - **参考文档**：技能目录的 `references/` 下提供《DDE 桌面小组件插件快速创建指南》。AI知识库按用户保存；如需在 **AI知识库** 中检索，可在其中添加这份指南，或使用插件管理器源码仓库的 `integrations/uos-ai/install.sh --kb-only`。
 
 如果此前为当前用户单独安装过同名技能（`~/.uos-ai/skills/dde-plugin-creator/`），用户级技能优先于系统默认技能；删除用户级目录即可改用系统版本。

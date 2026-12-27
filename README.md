@@ -46,12 +46,15 @@ deb 包把小U同学（UOS AI）的系统默认技能 `dde-plugin-creator` 安�
 如果导入失败，安装脚本会打印手动导入的文档路径：在小U中打开
 **AI知识库 → 添加文档** 选择该文件即可。已安装的技能不会因此丢失。
 
-这项能力也可以单独打包成压缩包，不依赖插件管理器 deb：
+这项能力也可以单独打包成 UOS AI 可直接导入的 `.skill` 包，不依赖插件管理器 deb：
 
 ```bash
 ./integrations/uos-ai/make-package.sh
-# 默认输出到工作空间根目录：dde-plugin-creator-1.0.0.tar.gz
+# 默认输出到工作空间根目录：dde-plugin-creator.skill
 ```
+
+在小U同学的 **设置 → 智能体 Skills → 导入 Skill** 中选择该 `.skill` 文件，
+技能会安装到 `~/.uos-ai/skills/dde-plugin-creator/`。
 
 技能的使用与打包步骤见
 [integrations/uos-ai/README.md](integrations/uos-ai/README.md)。

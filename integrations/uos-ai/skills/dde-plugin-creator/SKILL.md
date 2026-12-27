@@ -1,6 +1,6 @@
 ---
-name: DDE 桌面小组件插件创建
-description: 当用户想创建、修改、生成、校验、打包或排查 DDE 桌面小组件插件（dde-shell / dde-plugin-manager 的 QML-only 插件）时使用。支持生成标准插件目录、metadata.json、main.qml、实例状态协议、settings.json 设置页、预览图、最小尺寸，以及 .tar.gz/.zip 插件包。用户提到桌面小组件、桌面插件、dde-plugin-manager、dde-shell、org.example.* widget、metadata.json、main.qml 或“帮我快速做一个小组件”时，优先使用本技能。
+name: dde-plugin-creator
+description: DDE 桌面小组件插件创建。当用户想创建、修改、生成、校验、打包或排查 DDE 桌面小组件插件（dde-shell / dde-plugin-manager 的 QML-only 插件）时使用。支持生成标准插件目录、metadata.json、main.qml、实例状态协议、settings.json 设置页、预览图、最小尺寸，以及 .tar.gz/.zip 插件包。用户提到桌面小组件、桌面插件、dde-plugin-manager、dde-shell、org.example.* widget、metadata.json、main.qml 或“帮我快速做一个小组件”时，优先使用本技能。
 ---
 
 # DDE 桌面小组件插件创建
