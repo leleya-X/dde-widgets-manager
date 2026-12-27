@@ -17,7 +17,7 @@
   - `/etc/xdg/autostart/dde-plugin-manager-autostart.desktop`（Exec=... --hidden）
   - `/usr/share/doc/dde-plugin-manager/`
   - `/usr/share/deepin-manual/manual-assets/application/dde-plugin-manager/`
-    （Deepin 帮助格式的《插件管理器》手册）
+    （Deepin 帮助格式的《小组件管理器》手册）
   - `/usr/lib/uos-ai-assistant/skills-default/dde-plugin-creator/`
     （小U同学的系统默认技能，所有用户可用）
 
@@ -49,4 +49,4 @@ AI知识库是按用户保存的数据，deb 不做自动导入。需要时在�
   `org.deepin.dde.PluginManager1.Show` 弹出
 - 自启动：`--hidden` 仅驻留等待调用
 - 在管理器界面按 F1，通过 DTK 的 `handleHelpAction()` 打开 Deepin 帮助中的
-  《插件管理器》手册；手册源文件在仓库 `manual/` 目录。
+  《小组件管理器》手册；手册源文件在仓库 `manual/` 目录。

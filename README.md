@@ -1,13 +1,13 @@
 # dde-plugin-manager
 
-基于 **dde-clipboard 项目源码改造** 的 DDE 桌面插件管理器（C++/DTK Widgets）。
+基于 **dde-clipboard 项目源码改造** 的 DDE 桌面小组件管理器（C++/DTK Widgets）。
 前端完全复用剪切板的 MainWindow / ListView / ItemDelegate / ItemWidget / TipsWidget /
 IconButton 源码与交互，只把卡片内容换成**桌面插件预览图**与插件条目；**不管理 dde-shell 系统 applet**。
 
 完整的用户操作与插件构建帮助见 [HELP.md](HELP.md)；deb 安装后在
 `/usr/share/doc/dde-plugin-manager/HELP.md`，插件安装包内也附带同一份帮助。
 
-管理器还提供 Deepin 帮助格式的《插件管理器》手册，源文件在 `manual/` 下，
+管理器还提供 Deepin 帮助格式的《小组件管理器》手册，源文件在 `manual/` 下，
 安装后位于 `/usr/share/deepin-manual/manual-assets/application/dde-plugin-manager/`；
 在管理器界面按 **F1** 由 `deepin-manual` 打开。包内以 `Recommends: deepin-manual`
 声明帮助查看器依赖。
@@ -46,7 +46,7 @@ deb 包把小U同学（UOS AI）的系统默认技能 `dde-plugin-creator` 安�
 如果导入失败，安装脚本会打印手动导入的文档路径：在小U中打开
 **AI知识库 → 添加文档** 选择该文件即可。已安装的技能不会因此丢失。
 
-这项能力也可以单独打包成 UOS AI 可直接导入的 `.skill` 包，不依赖插件管理器 deb：
+这项能力也可以单独打包成 UOS AI 可直接导入的 `.skill` 包，不依赖小组件管理器 deb：
 
 ```bash
 ./integrations/uos-ai/make-package.sh

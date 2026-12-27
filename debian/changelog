@@ -1,3 +1,13 @@
+dde-plugin-manager (1.0.9) unstable; urgency=medium
+
+  * Unify the product name as 小组件管理器 across the user interface,
+    desktop entries, Deepin manual and repository documentation; the main
+    panel title is now “小组件”.
+  * Use the English display name DDE Widget Manager and update the
+    desktop/package descriptions to the current widget-management scope.
+
+ -- Deepin Plugin Research Contributors <lux1122@localhost>  Sun, 27 Dec 2026 20:40:00 +0800
+
 dde-plugin-manager (1.0.8) unstable; urgency=medium
 
   * Align the bundled dde-plugin-creator skill with the UOS AI Skill

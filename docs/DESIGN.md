@@ -20,7 +20,7 @@ deepin-community/dde-clipboard）源码后做最小改动：
    `org.deepin.dde.shell / org.deepin.dde.shell / /<pluginId> / enable`
 3. `ItemWidget` 内容区由插件预览图替换（`metadata.Preview` 或包内 `preview.*` 自动发现），
    不再显示描述文字和底部“拖动到桌面放置”提示；右上角为卸载按钮
-4. `MainWindow` 标题改为“插件管理器”，原清除按钮改为“新插件”（文件选择器安装标准
+4. `MainWindow` 标题为“小组件”，原清除按钮改为“新插件”（文件选择器安装标准
    插件包；不再提供单独刷新按钮），提示条文案改为插件提示，标题栏“编辑模式”在
    非空时显示
 5. `main.cpp`：应用名 `dde-plugin-manager`；首个实例显示面板，后续启动通过 D-Bus

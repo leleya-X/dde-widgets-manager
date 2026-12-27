@@ -1,21 +1,21 @@
-# 插件管理器|dde-plugin-manager|
+# 小组件管理器|dde-plugin-manager|
 
 ## 概述
 
-插件管理器是 DDE 桌面小组件的宿主。它扫描已安装的 dde-shell 桌面插件，在右侧面板中显示插件卡片；用户可以安装、卸载插件，把插件卡片拖到桌面创建实例，并在编辑模式中调整实例的位置、尺寸和配置。
+小组件管理器是 DDE 桌面小组件的宿主。它扫描已安装的 dde-shell 桌面插件，在右侧面板中显示插件卡片；用户可以安装、卸载插件，把插件卡片拖到桌面创建实例，并在编辑模式中调整实例的位置、尺寸和配置。
 
-本手册介绍插件管理器的使用方法、插件包规范，以及如何创建一个自己的桌面小组件插件。
+本手册介绍小组件管理器的使用方法、插件包规范，以及如何创建一个自己的桌面小组件插件。
 
 > 管理器的插件能力由 dde-plugin-manager 提供，运行时依托 dde-shell 和 DTK。
 
 ## 使用入门
 
-### 打开插件管理器
+### 打开小组件管理器
 
-您可以通过以下方式打开插件管理器：
+您可以通过以下方式打开小组件管理器：
 
 1. 在桌面空白处单击右键，选择 **编辑小组件**。
-2. 在启动器中搜索“插件管理器”并运行。
+2. 在启动器中搜索“小组件管理器”并运行。
 3. 在终端执行 `dde-plugin-manager`。
 
 管理器以右侧面板形式显示，失去焦点时会自动收起。管理器面板的标题栏提供 **新插件** 和 **编辑模式** 入口。
@@ -72,7 +72,7 @@
 
 在源码树中执行 `./scripts/install.sh` 会安装树内全部示例插件；也可以用插件 Id 指定只安装一个。
 
-安装完成后，插件不会自动出现在桌面。实例必须由插件管理器创建：打开管理器，把卡片拖到桌面。
+安装完成后，插件不会自动出现在桌面。实例必须由小组件管理器创建：打开管理器，把卡片拖到桌面。
 
 ## 使用桌面小组件
 
@@ -86,7 +86,7 @@
 ~/.config/dde-plugin-manager/instances/<uuid>.json
 ```
 
-状态文件由插件管理器写入，包含 `id`、`pluginId`、`x`、`y`、`width`、`height` 和 `config` 字段。其中 `x`、`y` 是实例中心点，单位是逻辑像素。
+状态文件由小组件管理器写入，包含 `id`、`pluginId`、`x`、`y`、`width`、`height` 和 `config` 字段。其中 `x`、`y` 是实例中心点，单位是逻辑像素。
 
 ### 进入编辑模式
 
@@ -174,7 +174,7 @@ config.clock.display.showSeconds
 关键约定：
 
 - `Id` 不能使用 `org.deepin.ds.` 或 `org.deepin.dde.` 前缀，否则会被当作系统 applet。
-- `Category` 不要使用 `DDE`：`dde-shell -C DDE` 会把它当作系统 applet 自动加载，绕过插件管理器。
+- `Category` 不要使用 `DDE`：`dde-shell -C DDE` 会把它当作系统 applet 自动加载，绕过小组件管理器。
 - `Url` 必须指向插件包内实际存在的 QML 文件。
 - `Preview` 未声明时，管理器自动查找 `preview.png`、`preview.jpg`、`preview.jpeg`、`preview.webp`、`preview.svg`。
 
@@ -226,7 +226,7 @@ Window {
 
 交互型插件不能设置 `WindowTransparentForInput`，否则鼠标事件不会到达按钮。需要键盘输入时可以再调整 `keyboardInteractivity`。
 
-编辑模式中的拖动、缩放和输入捕获全部由插件管理器完成，插件 QML 不应包含编辑逻辑。
+编辑模式中的拖动、缩放和输入捕获全部由小组件管理器完成，插件 QML 不应包含编辑逻辑。
 
 ### 实例状态协议
 
@@ -306,7 +306,7 @@ QML 从 `Qt.application.arguments` 中找到该参数，定时读取状态文件
 tar -czf my-widget.tar.gz org.example.mywidget/
 ```
 
-然后在插件管理器中单击 **新插件** 选择该压缩包。
+然后在小组件管理器中单击 **新插件** 选择该压缩包。
 
 ## 示例插件
 
@@ -332,11 +332,11 @@ tar -czf my-widget.tar.gz org.example.mywidget/
 
 ## 使用小U同学快速创建插件
 
-插件管理器会把 DDE 桌面小组件插件创建技能安装到小U同学的系统默认技能目录
+小组件管理器会把 DDE 桌面小组件插件创建技能安装到小U同学的系统默认技能目录
 `/usr/lib/uos-ai-assistant/skills-default/dde-plugin-creator/`。该目录中的技能对本机所有用户可用。
 
 - **技能**：在 **MCP&Skills** 中启用 **dde-plugin-creator** 技能（DDE 桌面小组件插件创建）后，可以直接描述想要的插件，例如“创建一个显示天气的桌面小组件”，让小U同学帮助生成插件包。
-- **参考文档**：技能目录的 `references/` 下提供《DDE 桌面小组件插件快速创建指南》。AI知识库按用户保存；如需在 **AI知识库** 中检索，可在其中添加这份指南，或使用插件管理器源码仓库的 `integrations/uos-ai/install.sh --kb-only`。
+- **参考文档**：技能目录的 `references/` 下提供《DDE 桌面小组件插件快速创建指南》。AI知识库按用户保存；如需在 **AI知识库** 中检索，可在其中添加这份指南，或使用小组件管理器源码仓库的 `integrations/uos-ai/install.sh --kb-only`。
 
 如果此前为当前用户单独安装过同名技能（`~/.uos-ai/skills/dde-plugin-creator/`），用户级技能优先于系统默认技能；删除用户级目录即可改用系统版本。
 
@@ -347,7 +347,7 @@ tar -czf my-widget.tar.gz org.example.mywidget/
 3. 是否需要设置页、预览图和最小尺寸。
 4. 是否要直接生成可安装的 `.tar.gz` 包。
 
-生成的插件仍应通过本手册中的规范进行校验，并在插件管理器中安装测试。
+生成的插件仍应通过本手册中的规范进行校验，并在小组件管理器中安装测试。
 
 ## 常见问题
 
@@ -357,7 +357,7 @@ tar -czf my-widget.tar.gz org.example.mywidget/
 
 **插件拖到桌面后看不到**
 
-实例必须由插件管理器创建，并带有 `dde-plugin-manager-instance=...` 参数。没有该参数时，规范要求插件保持隐藏。
+实例必须由小组件管理器创建，并带有 `dde-plugin-manager-instance=...` 参数。没有该参数时，规范要求插件保持隐藏。
 
 **按钮或开关点击没有反应**
 
@@ -377,13 +377,13 @@ tar -czf my-widget.tar.gz org.example.mywidget/
 
 **按 F1 没有打开帮助**
 
-确认系统已安装 Deepin 帮助查看器 `deepin-manual`，并确认插件管理器的帮助手册位于 `/usr/share/deepin-manual/manual-assets/application/dde-plugin-manager/`。
+确认系统已安装 Deepin 帮助查看器 `deepin-manual`，并确认小组件管理器的帮助手册位于 `/usr/share/deepin-manual/manual-assets/application/dde-plugin-manager/`。
 
 ## 文件位置
 
 | 内容 | 位置 |
 |---|---|
-| 插件管理器程序 | `/usr/bin/dde-plugin-manager` |
+| 小组件管理器程序 | `/usr/bin/dde-plugin-manager` |
 | 用户插件目录 | `~/.local/share/dde-shell/<插件Id>/` |
 | 系统插件目录 | `/usr/share/dde-shell/<插件Id>/` |
 | 实例状态文件 | `~/.config/dde-plugin-manager/instances/<uuid>.json` |
@@ -394,6 +394,6 @@ tar -czf my-widget.tar.gz org.example.mywidget/
 
 ## 参考
 
-- 插件管理器帮助：`/usr/share/doc/dde-plugin-manager/HELP.md`
+- 小组件管理器帮助：`/usr/share/doc/dde-plugin-manager/HELP.md`
 - 示例源码仓库中的 `README.md`、`HELP.md`、`docs/PACKAGING.md`
 - Deepin 帮助查看器：`deepin-manual`

@@ -11,10 +11,11 @@ Architecture: any
 Depends: libdde-shell (>= 6.0), libdfm-extension, libdtk6widget, libdtk6gui, libdtk6core, libqt6widgets6, libqt6gui6, libqt6core6, libqt6dbus6, libqt6waylandclient6, unzip, dde-file-manager
 Recommends: deepin-manual
 Suggests: uos-ai
-Description: DDE plugin manager for dde-shell applets
+Description: DDE widget manager for dde-shell applets
  A C++/DTK Widgets application forked from dde-clipboard: the original
  clipboard front-end (MainWindow, ListView, ItemDelegate, ItemWidget,
- TipsWidget, IconButton) is reused with only the card content replaced by
- dde-shell plugin entries and an enable switch.
- Applet enable state is read and written through DConfig with explicit appid
- org.deepin.dde.shell, subpath /<pluginId>, key enable.
+ TipsWidget, IconButton) is reused with the card content replaced by
+ dde-shell desktop widget entries. It manages third-party desktop widget
+ plugins: installs and uninstalls plugin packages, creates multiple
+ desktop widget instances, and moves, resizes and configures each
+ instance in edit mode.

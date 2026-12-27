@@ -1,6 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=DDE Plugin Manager
+Name=DDE Widget Manager
+Name[zh_CN]=DDE 小组件管理器
 Exec=/usr/bin/dde-plugin-manager --hidden
 OnlyShowIn=DDE;
 X-GNOME-Autostart-enabled=true

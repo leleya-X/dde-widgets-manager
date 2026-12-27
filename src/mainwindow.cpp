@@ -462,10 +462,10 @@ void MainWindow::initUI()
     titleLayout->setContentsMargins(20, 0, 10, 0);
     titleLayout->setAlignment(Qt::AlignVCenter);
 
-    QLabel *titleLabel = new QLabel(tr("插件管理器"), this);
+    QLabel *titleLabel = new QLabel(tr("小组件"), this);
     DFontSizeManager::instance()->bind(titleLabel, DFontSizeManager::T3);
 
-    // F1 打开 Deepin 帮助中的《插件管理器》手册；没有安装手册时不弹窗。
+    // F1 打开 Deepin 帮助中的《小组件管理器》手册；没有安装手册时不弹窗。
     auto *helpShortcut = new QShortcut(QKeySequence(Qt::Key_F1), this);
     connect(helpShortcut, &QShortcut::activated, this, []() {
         DGuiApplicationHelper::instance()->handleHelpAction();
@@ -607,7 +607,7 @@ void MainWindow::initAni()
 
 void MainWindow::initConfig()
 {
-    // 插件管理器固定显示提示条（对应剪切板 TipsWidget）
+    // 小组件管理器固定显示提示条（对应剪切板 TipsWidget）
     m_showTipsWidget = true;
     m_tipsWidget = new TipsWidget(this);
 }

@@ -25,7 +25,7 @@ public:
     const QList<ItemData *> data();
 
 public Q_SLOTS:
-    // 对应剪切板 clear()：插件管理器里为重新扫描插件并刷新列表
+    // 对应剪切板 clear()：小组件管理器里为重新扫描插件并刷新列表
     void reload();
 
 Q_SIGNALS:

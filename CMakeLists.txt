@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# 基于 dde-clipboard 项目裁剪改造：只保留插件管理器主程序所需的目标
+# 基于 dde-clipboard 项目裁剪改造：只保留小组件管理器主程序所需的目标
 cmake_minimum_required(VERSION 3.16)
 project(dde-plugin-manager)
 set(CMAKE_CXX_STANDARD 17)

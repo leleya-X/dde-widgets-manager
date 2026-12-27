@@ -27,13 +27,13 @@ int main(int argc, char *argv[])
     DApplication *app = DApplication::globalApplication(argc, argv);
     app->setOrganizationName("deepin");
     app->setApplicationName("dde-plugin-manager");
-    app->setApplicationDisplayName("DDE Plugin Manager");
-    app->setApplicationVersion("1.0.8");
+    app->setApplicationDisplayName("DDE Widget Manager");
+    app->setApplicationVersion("1.0.9");
 
     QCommandLineOption hiddenOption("hidden", "start without showing the panel");
     QCommandLineOption editOption("edit", "enter desktop widget edit mode");
     QCommandLineParser parser;
-    parser.setApplicationDescription("DDE Plugin Manager");
+    parser.setApplicationDescription("DDE Widget Manager");
     parser.addVersionOption();
     parser.addHelpOption();
     parser.addOption(hiddenOption);
