@@ -1,3 +1,14 @@
+dde-plugin-manager (1.0.5) unstable; urgency=medium
+
+  * Add "编辑模式" button to the title bar: hides the manager panel and
+    broadcasts editMode=true to placed widgets via placement.json.
+  * In edit mode, widgets poll placement.json and can be dragged live:
+    their DLayerShellWindow margins update in real time; on release the
+    widget reports its new x/y to the manager's local HTTP server, which
+    persists placement.json. Click "退出编辑" to leave edit mode.
+
+ -- Deepin Plugin Research Contributors <lux1122@localhost>  Sun, 27 Dec 2026 14:58:00 +0800
+
 dde-plugin-manager (1.0.4) unstable; urgency=medium
 
   * Drag now follows dde-file-manager (FileView/CanvasView startDrag):

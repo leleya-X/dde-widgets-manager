@@ -33,6 +33,7 @@ DGUI_USE_NAMESPACE
 class QPushButton;
 class QPropertyAnimation;
 class QSequentialAnimationGroup;
+class QTcpServer;
 
 using DBusDisplay = org::deepin::dde::Display1;
 using DisplayMonitor = org::deepin::dde::display1::Monitor;
@@ -176,6 +177,10 @@ private:
      */
     void setFocusToItem(int row, bool focusCloseButton = false);
     void placeWidgetAt(ItemData *item, const QPoint &pos);
+    void spawnWidget(ItemData *item);
+    void setEditMode(bool on);
+    void startMoveServer();
+    void updatePlacementFromWidget(const QString &pluginId, int x, int y);
 
 private:
     DBusDisplay *m_displayInter;
@@ -185,6 +190,9 @@ private:
 
     DWidget *m_content;
     IconButton *m_clearButton;
+    IconButton *m_editButton = nullptr;
+    QTcpServer *m_moveServer = nullptr;
+    bool m_editMode = false;
     ListView *m_listview;
     PluginModel *m_model;
     ItemDelegate *m_itemDelegate;

@@ -22,6 +22,11 @@
 #include <QDir>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <QUrl>
+#include <QUrlQuery>
+#include <QHostAddress>
 
 #include <DFontSizeManager>
 #include <DGuiApplicationHelper>
@@ -73,6 +78,7 @@ MainWindow::MainWindow(QWidget *parent)
 {
     initConfig();
     initUI();
+    startMoveServer();
     initAni();
     initConnect();
 
@@ -352,6 +358,10 @@ void MainWindow::initUI()
     QLabel *titleLabel = new QLabel(tr("插件管理器"), this);
     DFontSizeManager::instance()->bind(titleLabel, DFontSizeManager::T3);
 
+    m_editButton = new IconButton(tr("编辑模式"), this);
+    connect(m_editButton, &IconButton::clicked, this, [this]() { setEditMode(!m_editMode); });
+    m_editButton->setObjectName("EditButton");
+
     m_clearButton = new IconButton(tr("刷新"), this);
     connect(m_clearButton, &IconButton::clicked, m_model, &PluginModel::reload);
     m_clearButton->setObjectName("ClearButton");
@@ -359,11 +369,14 @@ void MainWindow::initUI()
     titleLayout->addWidget(titleLabel);
     titleLayout->addStretch();
     titleLayout->addWidget(m_clearButton);
-    m_clearButton->setFixedHeight(36);
-    m_clearButton->setBackOpacity(200);
-    m_clearButton->setRadius(8);
-    m_clearButton->setFocusPolicy(Qt::StrongFocus);
-    m_clearButton->setVisible(false);
+    titleLayout->addWidget(m_editButton);
+    for (IconButton *btn : {m_clearButton, m_editButton}) {
+        btn->setFixedHeight(36);
+        btn->setBackOpacity(200);
+        btn->setRadius(8);
+        btn->setFocusPolicy(Qt::StrongFocus);
+        btn->setVisible(false);
+    }
     m_clearButton->installEventFilter(this);
     titleWidget->setFixedSize(WindowWidth, WindowTitleHeight);
 
@@ -415,6 +428,7 @@ void MainWindow::initUI()
     m_placeholderWidget->setVisible(!hasInitialData);
     m_listview->setVisible(hasInitialData);
     m_clearButton->setVisible(hasInitialData);
+    m_editButton->setVisible(hasInitialData);
 
     mainLayout->addWidget(titleWidget);
     if (m_tipsWidget) {
@@ -503,6 +517,7 @@ void MainWindow::initConnect()
     connect(m_model, &PluginModel::dataChanged, this, [ = ] {
         bool hasData = m_model->data().size() != 0;
         m_clearButton->setVisible(hasData);
+        m_editButton->setVisible(hasData);
         m_listview->setVisible(hasData);
         m_placeholderWidget->setVisible(!hasData);
         
@@ -757,6 +772,20 @@ bool MainWindow::event(QEvent *event)
     return DBlurEffectWidget::event(event);
 }
 
+void MainWindow::spawnWidget(ItemData *item)
+{
+    QProcess::execute(QStringLiteral("pkill"),
+                      QStringList{QStringLiteral("-f"), QStringLiteral("dde-shell -p ") + item->id});
+    QProcess proc;
+    proc.setProgram(QStringLiteral("/usr/bin/dde-shell"));
+    proc.setArguments(QStringList{QStringLiteral("-p"), item->id});
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("QML_XHR_ALLOW_FILE_READ"), QStringLiteral("1"));
+    env.insert(QStringLiteral("DSG_APP_ID"), QStringLiteral("org.deepin.dde.shell"));
+    proc.setProcessEnvironment(env);
+    proc.startDetached();
+}
+
 void MainWindow::placeWidgetAt(ItemData *item, const QPoint &pos)
 {
     qInfo() << "placeWidgetAt" << (item ? item->id : QString()) << pos;
@@ -769,29 +798,94 @@ void MainWindow::placeWidgetAt(ItemData *item, const QPoint &pos)
         return;
     }
 
-    // 把落点写入插件目录的 placement.json，由小组件 QML 读取后定位
     QFile file(dir.absoluteFilePath(QStringLiteral("placement.json")));
-    if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+    if (file.open(QIODevice::ReadWrite | QIODevice::Truncate)) {
         QJsonObject obj;
         obj.insert(QStringLiteral("x"), pos.x());
         obj.insert(QStringLiteral("y"), pos.y());
+        obj.insert(QStringLiteral("editMode"), false);
         file.write(QJsonDocument(obj).toJson(QJsonDocument::Compact));
         file.close();
     }
 
-    // 重启该小组件的 dde-shell 进程，使其重新读取落点
-    QProcess::execute(QStringLiteral("pkill"),
-                      QStringList{QStringLiteral("-f"), QStringLiteral("dde-shell -p ") + item->id});
-    QProcess proc;
-    proc.setProgram(QStringLiteral("/usr/bin/dde-shell"));
-    proc.setArguments(QStringList{QStringLiteral("-p"), item->id});
-    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
-    env.insert(QStringLiteral("QML_XHR_ALLOW_FILE_READ"), QStringLiteral("1"));
-    env.insert(QStringLiteral("DSG_APP_ID"), QStringLiteral("org.deepin.dde.shell"));
-    proc.setProcessEnvironment(env);
-    proc.startDetached();
-
+    spawnWidget(item);
     hideAni();
+}
+
+void MainWindow::startMoveServer()
+{
+    m_moveServer = new QTcpServer(this);
+    if (!m_moveServer->listen(QHostAddress::LocalHost, 38291)) {
+        qWarning() << "move server listen failed:" << m_moveServer->errorString();
+        return;
+    }
+    connect(m_moveServer, &QTcpServer::newConnection, this, [this]() {
+        while (QTcpSocket *sock = m_moveServer->nextPendingConnection()) {
+            connect(sock, &QTcpSocket::readyRead, this, [this, sock]() {
+                const QByteArray req = sock->readAll();
+                const QList<QByteArray> parts = req.split(' ');
+                if (parts.size() >= 2 && parts.at(0) == "GET") {
+                    const QUrl url = QUrl::fromEncoded(parts.at(1));
+                    if (url.path() == QLatin1String("/move")) {
+                        QUrlQuery query(url);
+                        updatePlacementFromWidget(query.queryItemValue(QStringLiteral("id")),
+                                                 query.queryItemValue(QStringLiteral("x")).toInt(),
+                                                 query.queryItemValue(QStringLiteral("y")).toInt());
+                    }
+                }
+                sock->write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok");
+                sock->flush();
+                sock->disconnectFromHost();
+                sock->deleteLater();
+            });
+        }
+    });
+}
+
+void MainWindow::updatePlacementFromWidget(const QString &pluginId, int x, int y)
+{
+    const auto items = m_model->data();
+    for (ItemData *item : items) {
+        if (item->id != pluginId)
+            continue;
+        QFile file(QDir(item->path).absoluteFilePath(QStringLiteral("placement.json")));
+        if (!file.open(QIODevice::ReadWrite))
+            return;
+        QJsonObject obj = QJsonDocument::fromJson(file.readAll()).object();
+        obj.insert(QStringLiteral("x"), x);
+        obj.insert(QStringLiteral("y"), y);
+        file.resize(0);
+        file.seek(0);
+        file.write(QJsonDocument(obj).toJson(QJsonDocument::Compact));
+        file.close();
+        return;
+    }
+}
+
+void MainWindow::setEditMode(bool on)
+{
+    if (m_editMode == on)
+        return;
+    m_editMode = on;
+    m_editButton->setText(on ? tr("退出编辑") : tr("编辑模式"));
+
+    const auto items = m_model->data();
+    for (ItemData *item : items) {
+        QFile file(QDir(item->path).absoluteFilePath(QStringLiteral("placement.json")));
+        if (!file.exists() || !file.open(QIODevice::ReadWrite))
+            continue;
+        QJsonObject obj = QJsonDocument::fromJson(file.readAll()).object();
+        obj.insert(QStringLiteral("editMode"), on);
+        file.resize(0);
+        file.seek(0);
+        file.write(QJsonDocument(obj).toJson(QJsonDocument::Compact));
+        file.close();
+        if (on)
+            spawnWidget(item); // 进入编辑模式时重启，确保小组件可读取 placement.json
+    }
+
+    if (on)
+        hideAni(); // 暂时收起管理栏位
 }
 
 void MainWindow::setFocusToItem(int row, bool focusCloseButton)
