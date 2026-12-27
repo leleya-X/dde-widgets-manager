@@ -206,7 +206,7 @@ bool validPluginId(const QString &id)
     return true;
 }
 
-bool validatePluginDir(const QString &dir, PluginPackage *package, QString *error)
+bool validatePluginDir(const QString &dir, PluginComponent *component, QString *error)
 {
     const QString absoluteDir = QDir(dir).absolutePath();
     QFile file(QDir(absoluteDir).absoluteFilePath(QStringLiteral("metadata.json")));
@@ -273,15 +273,15 @@ bool validatePluginDir(const QString &dir, PluginPackage *package, QString *erro
         return false;
     }
 
-    package->id = id;
-    package->version = plugin.value(QStringLiteral("Version")).toString();
-    package->name = plugin.value(QStringLiteral("Name")).toString();
-    package->url = url;
-    package->sourceDir = absoluteDir;
+    component->id = id;
+    component->version = plugin.value(QStringLiteral("Version")).toString();
+    component->name = plugin.value(QStringLiteral("Name")).toString();
+    component->url = url;
+    component->sourceDir = absoluteDir;
     return true;
 }
 
-bool findPluginPackage(const QString &root, PluginPackage *package, QString *error)
+bool findPluginComponents(const QString &root, QList<PluginComponent> *components, QString *error)
 {
     QStringList candidateDirs;
     QDirIterator it(root,
@@ -299,10 +299,10 @@ bool findPluginPackage(const QString &root, PluginPackage *package, QString *err
         return false;
     }
 
-    QList<PluginPackage> valid;
+    QList<PluginComponent> valid;
     QString firstError;
     for (const QString &dir : candidateDirs) {
-        PluginPackage candidate;
+        PluginComponent candidate;
         QString candidateError;
         if (validatePluginDir(dir, &candidate, &candidateError)) {
             valid.append(candidate);
@@ -317,13 +317,27 @@ bool findPluginPackage(const QString &root, PluginPackage *package, QString *err
         return false;
     }
 
-    for (const PluginPackage &candidate : valid) {
-        if (QFileInfo(candidate.sourceDir).fileName() == candidate.id) {
-            *package = candidate;
-            return true;
+    // 同一 ID 在包里出现多份时，优先使用目录名与 Id 一致的那份。
+    QList<PluginComponent> unique;
+    for (const PluginComponent &candidate : valid) {
+        bool duplicate = false;
+        for (PluginComponent &existing : unique) {
+            if (existing.id != candidate.id)
+                continue;
+            duplicate = true;
+            if (QFileInfo(candidate.sourceDir).fileName() == candidate.id
+                    && QFileInfo(existing.sourceDir).fileName() != existing.id) {
+                existing = candidate;
+            }
+            break;
         }
+        if (!duplicate)
+            unique.append(candidate);
     }
-    *package = valid.first();
+    std::sort(unique.begin(), unique.end(), [](const PluginComponent &a, const PluginComponent &b) {
+        return a.id < b.id;
+    });
+    *components = unique;
     return true;
 }
 
@@ -367,91 +381,22 @@ bool copyDirectoryContents(const QString &source, const QString &target, QString
     return true;
 }
 
-} // namespace
-
-QString PluginInstaller::userPluginRoot()
+bool installComponent(const PluginComponent &component, bool overwrite, QString *error)
 {
-    QString dataDir = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
-    if (dataDir.isEmpty())
-        dataDir = QDir::homePath() + QStringLiteral("/.local/share");
-    return QDir(dataDir).absoluteFilePath(QStringLiteral("dde-shell"));
-}
-
-QString PluginInstaller::targetDir(const QString &pluginId)
-{
-    return QDir(userPluginRoot()).absoluteFilePath(pluginId);
-}
-
-bool PluginInstaller::inspect(const QString &selectedPath,
-                              PluginPackage *package,
-                              std::shared_ptr<QTemporaryDir> *tempOwner,
-                              QString *error)
-{
-    if (tempOwner)
-        tempOwner->reset();
-    if (!package) {
-        if (error)
-            *error = QStringLiteral("内部错误：插件信息为空");
-        return false;
-    }
-
-    const QFileInfo selectedInfo(selectedPath);
-    if (!selectedInfo.exists()) {
-        if (error)
-            *error = QStringLiteral("所选路径不存在：%1").arg(selectedPath);
-        return false;
-    }
-
-    if (selectedInfo.isDir())
-        return validatePluginDir(selectedInfo.absoluteFilePath(), package, error);
-
-    if (isArchive(selectedInfo.fileName())) {
-        if (!tempOwner) {
-            if (error)
-                *error = QStringLiteral("内部错误：未提供解压临时目录");
-            return false;
-        }
-        auto temp = std::make_shared<QTemporaryDir>();
-        if (!temp->isValid()) {
-            if (error)
-                *error = QStringLiteral("无法创建临时解压目录");
-            return false;
-        }
-        if (!extractArchive(selectedInfo.absoluteFilePath(), temp->path(), error))
-            return false;
-        if (!findPluginPackage(temp->path(), package, error))
-            return false;
-        *tempOwner = temp;
-        return true;
-    }
-
-    if (selectedInfo.fileName() == QLatin1String("metadata.json")
-            || selectedInfo.suffix().compare(QLatin1String("json"), Qt::CaseInsensitive) == 0
-            || selectedInfo.suffix().compare(QLatin1String("qml"), Qt::CaseInsensitive) == 0) {
-        return validatePluginDir(selectedInfo.absolutePath(), package, error);
-    }
-
-    if (error)
-        *error = QStringLiteral("不支持的文件类型。请选择标准插件包（.tar.gz/.tgz/.tar/.zip）或插件目录里的 metadata.json/main.qml");
-    return false;
-}
-
-bool PluginInstaller::install(const PluginPackage &package, bool overwrite, QString *error)
-{
-    if (package.id.isEmpty() || package.sourceDir.isEmpty()) {
+    if (component.id.isEmpty() || component.sourceDir.isEmpty()) {
         if (error)
             *error = QStringLiteral("插件信息不完整");
         return false;
     }
 
-    const QString sourceDir = QFileInfo(package.sourceDir).canonicalFilePath();
+    const QString sourceDir = QFileInfo(component.sourceDir).canonicalFilePath();
     if (sourceDir.isEmpty()) {
         if (error)
             *error = QStringLiteral("找不到插件源目录");
         return false;
     }
 
-    const QString target = targetDir(package.id);
+    const QString target = PluginInstaller::targetDir(component.id);
     const QFileInfo targetInfo(target);
     const QString targetCanonical = targetInfo.canonicalFilePath();
     if (targetInfo.exists()) {
@@ -481,9 +426,132 @@ bool PluginInstaller::install(const PluginPackage &package, bool overwrite, QStr
             *error = QStringLiteral("无法创建插件目录：%1").arg(target);
         return false;
     }
-    if (!copyDirectoryContents(package.sourceDir, target, error)) {
+    if (!copyDirectoryContents(component.sourceDir, target, error)) {
         QDir(target).removeRecursively();
         return false;
+    }
+    return true;
+}
+
+QString packageNameForPath(const QString &selectedPath)
+{
+    QString name = QFileInfo(selectedPath).fileName();
+    static const QStringList suffixes = {
+        QStringLiteral(".tar.gz"),
+        QStringLiteral(".tgz"),
+        QStringLiteral(".tar.bz2"),
+        QStringLiteral(".tbz2"),
+        QStringLiteral(".tar.xz"),
+        QStringLiteral(".txz"),
+        QStringLiteral(".tar"),
+        QStringLiteral(".zip"),
+    };
+    for (const QString &suffix : suffixes) {
+        if (name.endsWith(suffix, Qt::CaseInsensitive)) {
+            name.chop(suffix.size());
+            break;
+        }
+    }
+    return name.isEmpty() ? QStringLiteral("组件包") : name;
+}
+
+} // namespace
+
+QString PluginInstaller::userPluginRoot()
+{
+    QString dataDir = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
+    if (dataDir.isEmpty())
+        dataDir = QDir::homePath() + QStringLiteral("/.local/share");
+    return QDir(dataDir).absoluteFilePath(QStringLiteral("dde-shell"));
+}
+
+QString PluginInstaller::targetDir(const QString &pluginId)
+{
+    return QDir(userPluginRoot()).absoluteFilePath(pluginId);
+}
+
+bool PluginInstaller::inspect(const QString &selectedPath,
+                              PluginInstallPlan *plan,
+                              QString *error)
+{
+    if (!plan) {
+        if (error)
+            *error = QStringLiteral("内部错误：插件信息为空");
+        return false;
+    }
+    plan->components.clear();
+    plan->packageName.clear();
+    plan->tempOwner.reset();
+
+    const QFileInfo selectedInfo(selectedPath);
+    if (!selectedInfo.exists()) {
+        if (error)
+            *error = QStringLiteral("所选路径不存在：%1").arg(selectedPath);
+        return false;
+    }
+
+    if (selectedInfo.isDir()) {
+        if (QFileInfo(QDir(selectedInfo.absoluteFilePath())
+                      .absoluteFilePath(QStringLiteral("metadata.json"))).isFile()) {
+            PluginComponent component;
+            if (!validatePluginDir(selectedInfo.absoluteFilePath(), &component, error))
+                return false;
+            plan->components = { component };
+            return true;
+        }
+        QList<PluginComponent> components;
+        if (!findPluginComponents(selectedInfo.absoluteFilePath(), &components, error))
+            return false;
+        plan->components = components;
+        if (components.size() > 1)
+            plan->packageName = selectedInfo.fileName();
+        return true;
+    }
+
+    if (isArchive(selectedInfo.fileName())) {
+        auto temp = std::make_shared<QTemporaryDir>();
+        if (!temp->isValid()) {
+            if (error)
+                *error = QStringLiteral("无法创建临时解压目录");
+            return false;
+        }
+        if (!extractArchive(selectedInfo.absoluteFilePath(), temp->path(), error))
+            return false;
+        QList<PluginComponent> components;
+        if (!findPluginComponents(temp->path(), &components, error))
+            return false;
+        plan->components = components;
+        plan->tempOwner = temp;
+        if (components.size() > 1)
+            plan->packageName = packageNameForPath(selectedInfo.absoluteFilePath());
+        return true;
+    }
+
+    if (selectedInfo.fileName() == QLatin1String("metadata.json")
+            || selectedInfo.suffix().compare(QLatin1String("json"), Qt::CaseInsensitive) == 0
+            || selectedInfo.suffix().compare(QLatin1String("qml"), Qt::CaseInsensitive) == 0) {
+        PluginComponent component;
+        if (!validatePluginDir(selectedInfo.absolutePath(), &component, error))
+            return false;
+        plan->components = { component };
+        return true;
+    }
+
+    if (error)
+        *error = QStringLiteral("不支持的文件类型。请选择标准插件包（.tar.gz/.tgz/.tar/.zip）或插件目录里的 metadata.json/main.qml");
+    return false;
+}
+
+bool PluginInstaller::install(const PluginInstallPlan &plan, bool overwrite, QString *error)
+{
+    if (plan.components.isEmpty()) {
+        if (error)
+            *error = QStringLiteral("插件信息不完整");
+        return false;
+    }
+    for (const PluginComponent &component : plan.components) {
+        if (!installComponent(component, overwrite, error))
+            return false;
     }
     return true;
 }

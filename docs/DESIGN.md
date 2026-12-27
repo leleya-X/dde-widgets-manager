@@ -11,7 +11,7 @@ deepin-community/dde-clipboard）源码后做最小改动：
 - 卡片：`ItemWidget::initUI()/paintEvent()` 的圆角 8、标题区 36、状态栏 30、
   内容区左右边距 21、Base alpha 80/200
 - 提示条：`TipsWidget` 280×30 圆角 6、Base alpha 60
-- 按钮：`IconButton` 文字按钮（新插件 / 编辑模式 / 提示条关闭）
+- 按钮：`IconButton` 文字按钮（卡片卸载 / 新插件 / 编辑模式 / 提示条关闭）
 
 改动点：
 1. `PluginModel` 替换 `ClipboardModel`：扫描 dde-shell 包目录并过滤 `org.deepin.ds.*`、
@@ -25,3 +25,6 @@ deepin-community/dde-clipboard）源码后做最小改动：
    非空时显示
 5. `main.cpp`：应用名 `dde-plugin-manager`；首个实例显示面板，后续启动通过 D-Bus
    `org.deepin.dde.PluginManager1.Show` 弹出；`--hidden` 供自启动使用
+6. 标题栏原“刷新”按钮改为“新插件”（`PluginInstaller` 选择标准插件包并安装到
+   用户目录）；卡片左上角增加“卸载”，组件包归属记录在
+   `~/.config/dde-plugin-manager/packages/`

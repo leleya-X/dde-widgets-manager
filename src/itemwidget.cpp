@@ -4,6 +4,7 @@
 
 #include "itemwidget.h"
 #include "constants.h"
+#include "iconbutton.h"
 
 #include <QPainter>
 #include <QPainterPath>
@@ -38,8 +39,16 @@ void ItemWidget::initUI()
     // 标题区域（与剪切板 ItemWidget 相同的布局参数）
     QWidget *titleWidget = new QWidget;
     QHBoxLayout *titleLayout = new QHBoxLayout(titleWidget);
-    titleLayout->setSpacing(0);
+    titleLayout->setSpacing(4);
     titleLayout->setContentsMargins(10, 0, 10, 0);
+
+    m_uninstallButton = new IconButton(tr("卸载"), titleWidget);
+    m_uninstallButton->setBackOpacity(200);
+    m_uninstallButton->setFocusPolicy(Qt::NoFocus);
+    m_uninstallButton->setCursor(Qt::PointingHandCursor);
+    m_uninstallButton->setAttribute(Qt::WA_NoMousePropagation, true);
+    m_uninstallButton->setToolTip(tr("卸载插件包及桌面上的小组件"));
+    titleLayout->addWidget(m_uninstallButton);
     titleLayout->addWidget(m_nameLabel, 1);
 
     titleWidget->setFixedHeight(ItemTitleHeight);
@@ -96,6 +105,10 @@ void ItemWidget::initData(QPointer<ItemData> data)
 
 void ItemWidget::initConnect()
 {
+    connect(m_uninstallButton, &IconButton::clicked, this, [this]() {
+        if (m_data)
+            Q_EMIT uninstallRequested(m_data->id);
+    });
 }
 
 void ItemWidget::updateStatus()

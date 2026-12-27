@@ -15,6 +15,8 @@
 
 DWIDGET_USE_NAMESPACE
 
+class IconButton;
+
 /*!
  * \~chinese \class ItemWidget
  * \~chinese \brief 基于 dde-clipboard 的 ItemWidget 改造：保留标题区/内容区/状态栏/
@@ -47,6 +49,7 @@ Q_SIGNALS:
     void hoverStateChanged(bool);
     void dragStarted();
     void dragFinished();
+    void uninstallRequested(const QString &pluginId);
 
 public Q_SLOTS:
     void onHoverStateChanged(bool hover);
@@ -76,6 +79,7 @@ private:
 
     // title（对应剪切板标题区：小组件名称）
     DLabel *m_nameLabel = nullptr;
+    IconButton *m_uninstallButton = nullptr;
 
     // content / status
     DLabel *m_contentLabel = nullptr;

@@ -9,6 +9,7 @@
 #include "widgetinstance.h"
 #include "desktopedittoolbar.h"
 #include "plugininstaller.h"
+#include "componentpackage.h"
 
 #include <QLabel>
 #include <QPushButton>
@@ -651,6 +652,9 @@ void MainWindow::initConnect()
             m_trickTimer->stop();
         showAni();
     });
+    connect(m_itemDelegate, &ItemDelegate::uninstallRequested, this,
+            [this](const QString &pluginId) { uninstallPlugin(pluginId); },
+            Qt::QueuedConnection);
 
     // 对照文件管理器画布 drop：DropTarget 收到 dropEvent 后按 drop 的 MIME 查找插件并放置
     connect(DropTarget::instance(), &DropTarget::widgetDropped, this,
@@ -959,40 +963,55 @@ void MainWindow::installNewPlugin()
     if (selected.isEmpty())
         return;
 
-    PluginPackage package;
-    std::shared_ptr<QTemporaryDir> tempDir;
+    PluginInstallPlan plan;
     QString error;
-    if (!PluginInstaller::inspect(selected, &package, &tempDir, &error)) {
+    if (!PluginInstaller::inspect(selected, &plan, &error)) {
         QMessageBox::warning(this, tr("安装插件失败"),
                              error.isEmpty() ? tr("无法读取所选插件包") : error);
         return;
     }
 
-    const QString target = PluginInstaller::targetDir(package.id);
-    const bool targetExists = QFileInfo::exists(target);
-    if (targetExists) {
-        const QString sourceCanonical = QFileInfo(package.sourceDir).canonicalFilePath();
+    QStringList existingTargets;
+    for (const PluginComponent &component : plan.components) {
+        const QString target = PluginInstaller::targetDir(component.id);
+        if (!QFileInfo::exists(target))
+            continue;
+        const QString sourceCanonical = QFileInfo(component.sourceDir).canonicalFilePath();
         const QString targetCanonical = QFileInfo(target).canonicalFilePath();
-        if (sourceCanonical != targetCanonical) {
-            const auto answer = QMessageBox::question(
-                        this,
-                        tr("覆盖已安装插件"),
-                        tr("已存在同 ID 的插件“%1”，是否覆盖？").arg(package.id),
-                        QMessageBox::Yes | QMessageBox::No,
-                        QMessageBox::No);
-            if (answer != QMessageBox::Yes)
-                return;
-        }
+        if (sourceCanonical != targetCanonical)
+            existingTargets.append(component.id);
+    }
+    if (!existingTargets.isEmpty()) {
+        const auto answer = QMessageBox::question(
+                    this,
+                    tr("覆盖已安装插件"),
+                    tr("以下插件已安装，继续将覆盖它们：\n\n%1\n\n是否继续？")
+                        .arg(existingTargets.join(QStringLiteral("\n"))),
+                    QMessageBox::Yes | QMessageBox::No,
+                    QMessageBox::No);
+        if (answer != QMessageBox::Yes)
+            return;
     }
 
-    if (!PluginInstaller::install(package, targetExists, &error)) {
+    if (!PluginInstaller::install(plan, !existingTargets.isEmpty(), &error)) {
         QMessageBox::warning(this, tr("安装插件失败"), error);
         return;
     }
 
+    QStringList componentIds;
+    for (const PluginComponent &component : plan.components)
+        componentIds.append(component.id);
+
+    if (plan.isComponentPackage()) {
+        if (!ComponentPackages::assign(plan.packageName, componentIds, &error)) {
+            QMessageBox::warning(this, tr("安装插件失败"),
+                                 tr("插件已安装，但无法记录组件包信息：%1").arg(error));
+        }
+    }
+
     bool hasInstances = false;
     for (const WidgetInstance &instance : WidgetInstances::loadAll()) {
-        if (instance.pluginId == package.id) {
+        if (componentIds.contains(instance.pluginId)) {
             hasInstances = true;
             break;
         }
@@ -1001,7 +1020,7 @@ void MainWindow::installNewPlugin()
     // 更新已安装插件时，让该插件正在运行的实例用新 QML 重新加载
     if (hasInstances) {
         for (const ShellProcessInfo &info : scanDdeShellProcesses()) {
-            if (info.pluginId == package.id)
+            if (componentIds.contains(info.pluginId))
                 terminateProcess(info.pid);
         }
     }
@@ -1012,7 +1031,106 @@ void MainWindow::installNewPlugin()
             syncInstanceProcesses();
         });
     }
-    qInfo() << "installed plugin" << package.id << package.version << "from" << selected;
+    qInfo() << "installed" << componentIds.size() << "plugin component(s) from" << selected;
+}
+
+void MainWindow::uninstallPlugin(const QString &pluginId)
+{
+    if (m_dialogActive)
+        return;
+    ItemData *clickedItem = itemForPlugin(pluginId);
+    if (!clickedItem) {
+        qWarning() << "uninstall requested for unknown plugin" << pluginId;
+        return;
+    }
+
+    m_dialogActive = true;
+    auto cleanup = qScopeGuard([this]() {
+        m_dialogActive = false;
+    });
+
+    ComponentPackage package;
+    const bool inPackage = ComponentPackages::findByComponent(pluginId, &package);
+    QStringList pluginIds{ pluginId };
+    if (inPackage && package.components.size() > 1) {
+        QStringList others;
+        for (const QString &componentId : package.components) {
+            if (componentId == pluginId)
+                continue;
+            ItemData *item = itemForPlugin(componentId);
+            if (item)
+                others.append(item->title() == componentId
+                              ? QStringLiteral("- %1").arg(componentId)
+                              : QStringLiteral("- %1（%2）").arg(item->title(), componentId));
+            else
+                others.append(QStringLiteral("- %1").arg(componentId));
+        }
+        const QString packageName = package.name.isEmpty() ? package.id : package.name;
+        const auto answer = QMessageBox::question(
+                    this,
+                    tr("卸载组件包"),
+                    tr("这个小组件属于“%1”组件包，删除该组件还会删除如下组件：\n\n%2\n\n"
+                       "确认后，将同时删除该组件包以及桌面上所有相关小组件。")
+                        .arg(packageName, others.join(QStringLiteral("\n"))),
+                    QMessageBox::Yes | QMessageBox::No,
+                    QMessageBox::No);
+        if (answer != QMessageBox::Yes)
+            return;
+        pluginIds = package.components;
+    }
+
+    const QString userRoot = QFileInfo(PluginInstaller::userPluginRoot()).canonicalFilePath();
+    if (userRoot.isEmpty()) {
+        QMessageBox::warning(this, tr("无法卸载"), tr("无法找到用户插件目录。"));
+        return;
+    }
+
+    // 只删除当前用户安装的插件，避免误动系统目录
+    for (const QString &id : pluginIds) {
+        ItemData *item = itemForPlugin(id);
+        if (!item)
+            continue;
+        const QString itemPath = QFileInfo(item->path).canonicalFilePath();
+        if (item->source != QLatin1String("user")
+                || itemPath.isEmpty()
+                || !itemPath.startsWith(userRoot + QDir::separator())) {
+            QMessageBox::warning(this, tr("无法卸载"),
+                                 tr("插件“%1”不在用户插件目录中，无法卸载。").arg(item->title()));
+            return;
+        }
+    }
+
+    QString failedTarget;
+    for (const QString &id : pluginIds) {
+        const QString target = PluginInstaller::targetDir(id);
+        if (!QFileInfo::exists(target))
+            continue;
+        const QString canonicalTarget = QFileInfo(target).canonicalFilePath();
+        if (canonicalTarget.isEmpty()
+                || !canonicalTarget.startsWith(userRoot + QDir::separator())) {
+            QMessageBox::warning(this, tr("无法卸载"),
+                                 tr("插件目录不在用户插件目录中，无法卸载：%1").arg(target));
+            return;
+        }
+        if (!QDir(target).removeRecursively()) {
+            failedTarget = target;
+            break;
+        }
+    }
+
+    ComponentPackages::removeContaining(pluginIds);
+    for (const WidgetInstance &instance : WidgetInstances::loadAll()) {
+        if (pluginIds.contains(instance.pluginId))
+            WidgetInstances::remove(instance);
+    }
+    syncInstanceProcesses();
+    m_model->reload();
+
+    if (!failedTarget.isEmpty()) {
+        QMessageBox::warning(this, tr("卸载插件失败"),
+                             tr("无法删除插件目录：%1").arg(failedTarget));
+    }
+    qInfo() << "uninstalled plugins" << pluginIds;
 }
 
 ItemData *MainWindow::itemForPlugin(const QString &pluginId) const

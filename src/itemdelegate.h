@@ -57,6 +57,7 @@ Q_SIGNALS:
     void focusEscapeRequested(bool forward);
     void widgetDragStarted();
     void widgetDragFinished();
+    void uninstallRequested(const QString &pluginId);
 };
 
 #endif // LISTDELEGATE_H

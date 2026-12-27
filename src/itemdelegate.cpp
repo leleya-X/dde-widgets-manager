@@ -37,6 +37,7 @@ QWidget *ItemDelegate::createEditor(QWidget *parent, const QStyleOptionViewItem 
     connect(w, &ItemWidget::hideWindow, this, &ItemDelegate::hideWindow);
     connect(w, &ItemWidget::dragStarted, this, &ItemDelegate::widgetDragStarted);
     connect(w, &ItemWidget::dragFinished, this, &ItemDelegate::widgetDragFinished);
+    connect(w, &ItemWidget::uninstallRequested, this, &ItemDelegate::uninstallRequested);
     return w;
 }
 
