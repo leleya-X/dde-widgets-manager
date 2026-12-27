@@ -10,7 +10,7 @@
 - `debian/rules`：无 debhelper 依赖，直接 cmake 构建并安装到 staging
 - `debian/control`：Build-Depends 为编译所需 Qt6/DTK6/dde-shell 开发包；
   运行依赖显式列出 libdde-shell / libdtk6* / libqt6*；`Recommends: deepin-manual`
-  用于 Deepin 帮助查看器
+  用于 Deepin 帮助查看器，`Suggests: uos-ai` 表示小U同学技能的目标应用
 - 安装内容：
   - `/usr/bin/dde-plugin-manager`
   - `/usr/share/applications/dde-plugin-manager.desktop`（Exec=/usr/bin/dde-plugin-manager）
@@ -18,12 +18,17 @@
   - `/usr/share/doc/dde-plugin-manager/`
   - `/usr/share/deepin-manual/manual-assets/application/dde-plugin-manager/`
     （Deepin 帮助格式的《插件管理器》手册）
+  - `/usr/lib/uos-ai-assistant/skills-default/dde-plugin-creator/`
+    （小U同学的系统默认技能，所有用户可用）
 
-小U同学（UOS AI）的技能与知识库**不包含在 deb 内**：它们必须安装到用户目录
-`~/.uos-ai/skills/`，并在用户登录会话中通过 D-Bus 导入小U的 AI知识库。仓库中
-`integrations/uos-ai/install.sh` 负责这两步，安装后用
-`~/.local/share/deepin/deepin-ai-daemon/embedding/uos-ai-assistant/Docs/` 中的
-快速创建指南确认导入结果。
+小U同学的系统默认技能目录是 `/usr/lib/uos-ai-assistant/skills-default/`。deb 把
+`dde-plugin-creator` 技能安装到这里，安装时由 dpkg 直接展开，所有用户的小U同学
+都会发现它，不需要再运行用户级安装脚本。用户可以用
+`~/.uos-ai/skills/<技能名>/` 中的同名技能覆盖系统默认技能。
+
+AI知识库是按用户保存的数据，deb 不做自动导入。需要时在对应用户的终端运行
+`./integrations/uos-ai/install.sh --kb-only`，或在小U同学中手动添加
+`/usr/lib/uos-ai-assistant/skills-default/dde-plugin-creator/references/DDE桌面小组件插件快速创建指南.md`。
 
 ## 运行行为
 

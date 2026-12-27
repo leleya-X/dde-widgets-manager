@@ -26,6 +26,9 @@ install: build
 	install -m 644 HELP.md $(PKGDIR)/usr/share/doc/$(PKG)/HELP.md
 	install -d $(PKGDIR)/usr/share/deepin-manual/manual-assets/application
 	cp -a manual/dde-plugin-manager $(PKGDIR)/usr/share/deepin-manual/manual-assets/application/
+	install -d $(PKGDIR)/usr/lib/uos-ai-assistant/skills-default
+	cp -a integrations/uos-ai/skills/dde-plugin-creator \
+		$(PKGDIR)/usr/lib/uos-ai-assistant/skills-default/
 	install -m 644 debian/copyright $(PKGDIR)/usr/share/doc/$(PKG)/copyright
 	gzip -9nc debian/changelog > $(PKGDIR)/usr/share/doc/$(PKG)/changelog.Debian.gz
 	chmod 644 $(PKGDIR)/usr/share/doc/$(PKG)/changelog.Debian.gz

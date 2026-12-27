@@ -332,10 +332,13 @@ tar -czf my-widget.tar.gz org.example.mywidget/
 
 ## 使用小U同学快速创建插件
 
-小U同学已经加入了 DDE 桌面小组件插件创建能力：
+插件管理器会把 DDE 桌面小组件插件创建技能安装到小U同学的系统默认技能目录
+`/usr/lib/uos-ai-assistant/skills-default/dde-plugin-creator/`。该目录中的技能对本机所有用户可用。
 
-- **知识库**：可在小U同学的 **AI知识库** 中查看和使用《DDE 桌面小组件插件快速创建指南》。
 - **技能**：在 **MCP&Skills** 中启用 **DDE 桌面小组件插件创建** 技能后，可以直接描述想要的插件，例如“创建一个显示天气的桌面小组件”，让小U同学帮助生成插件包。
+- **参考文档**：技能目录的 `references/` 下提供《DDE 桌面小组件插件快速创建指南》。AI知识库按用户保存；如需在 **AI知识库** 中检索，可在其中添加这份指南，或使用插件管理器源码仓库的 `integrations/uos-ai/install.sh --kb-only`。
+
+如果此前为当前用户单独安装过同名技能（`~/.uos-ai/skills/dde-plugin-creator/`），用户级技能优先于系统默认技能；删除用户级目录即可改用系统版本。
 
 建议在描述需求时说明：
 
@@ -386,6 +389,8 @@ tar -czf my-widget.tar.gz org.example.mywidget/
 | 实例状态文件 | `~/.config/dde-plugin-manager/instances/<uuid>.json` |
 | 管理器帮助文档 | `/usr/share/doc/dde-plugin-manager/HELP.md` |
 | Deepin 帮助手册 | `/usr/share/deepin-manual/manual-assets/application/dde-plugin-manager/plugin-manager/zh_CN/` |
+| 小U同学系统默认技能 | `/usr/lib/uos-ai-assistant/skills-default/dde-plugin-creator/` |
+| 小U同学用户级技能（可选覆盖） | `~/.uos-ai/skills/dde-plugin-creator/` |
 
 ## 参考
 

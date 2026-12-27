@@ -11,10 +11,12 @@ usage() {
     cat <<EOF
 用法：./install.sh [--skill-only | --kb-only]
 
-  （无参数）    安装技能并导入知识库
+  （无参数）    安装到当前用户目录并导入知识库
   --skill-only  只安装技能到 ~/.uos-ai/skills
   --kb-only     只导入知识库文档
 
+deb 包已经把技能装到系统默认目录 /usr/lib/uos-ai-assistant/skills-default/，
+通常不需要执行本脚本。本脚本用于源码开发或按用户覆盖技能。
 安装后请在小U同学的 MCP&Skills 中刷新列表；必要时重启小U同学。
 EOF
 }
@@ -35,6 +37,11 @@ case "$SKILL_DEST_BASE" in
         exit 2
         ;;
 esac
+
+if [ "$INSTALL_SKILL" -eq 1 ] &&
+   [ -d /usr/lib/uos-ai-assistant/skills-default/dde-plugin-creator ]; then
+    echo "note: 已检测到系统默认技能；本次用户级安装会覆盖它（用户级优先）。" >&2
+fi
 
 KB_FILE=""
 if [ "$INSTALL_SKILL" -eq 1 ]; then

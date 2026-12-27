@@ -9,7 +9,25 @@
 - **知识库文档**：技能内的 `references/DDE桌面小组件插件快速创建指南.md`
   - 用于 AI知识库检索和问答，也可作为人工参考。
 
-## 安装
+## 安装方式
+
+### 随插件管理器 deb 包安装（推荐）
+
+`dde-plugin-manager` 的 deb 包会把技能安装到小U同学的**系统默认技能目录**：
+
+```
+/usr/lib/uos-ai-assistant/skills-default/dde-plugin-creator/
+```
+
+安装或升级插件管理器后，机器上所有用户的小U同学都会自动发现该技能，无需运行本目录
+的脚本。新安装的技能可能需要重启小U同学或在 **MCP&Skills** 中刷新列表后才显示。
+
+小U同学的技能查找优先级为：`~/.uos-ai/skills/`（用户级） >
+`~/.config/deepin/uos-ai-assistant/skills.conf` 中的自定义路径 >
+`/usr/lib/uos-ai-assistant/skills-default/`（系统默认）。用户级同名技能会覆盖
+系统默认技能。
+
+### 从源码树安装（开发/按用户覆盖）
 
 ```bash
 ./install.sh
@@ -20,15 +38,15 @@
 
 安装脚本会：
 
-1. 将技能复制到 `~/.uos-ai/skills/dde-plugin-creator/`。
+1. 将技能复制到 `~/.uos-ai/skills/dde-plugin-creator/`（用户级，会覆盖系统默认技能）。
 2. 通过小U同学的 D-Bus 接口
-   `org.deepin.copilot.chat.sendToKnowledgeBase` 导入快速创建指南。
+   `org.deepin.copilot.chat.sendToKnowledgeBase` 导入快速创建指南到当前用户的 AI知识库。
 
 安装后在小U同学中：
 
 - 打开 **MCP&Skills → 我的Skills**，刷新列表，启用 **DDE 桌面小组件插件创建**。
 - 打开 **AI知识库**，查看《DDE 桌面小组件插件快速创建指南》。
-- 若列表没有即时更新，重启小U同学即可重新加载 `~/.uos-ai/skills`。
+- 若列表没有即时更新，重启小U同学即可重新加载技能目录。
 
 ## 快速生成
 
@@ -40,10 +58,10 @@
 技能会调用：
 
 ```bash
-python3 ~/.uos-ai/skills/dde-plugin-creator/scripts/new_plugin.py \
+python3 /usr/lib/uos-ai-assistant/skills-default/dde-plugin-creator/scripts/new_plugin.py \
   --id org.example.myclock --name "我的时钟" --out ./widgets --settings
 
-python3 ~/.uos-ai/skills/dde-plugin-creator/scripts/validate_plugin.py \
+python3 /usr/lib/uos-ai-assistant/skills-default/dde-plugin-creator/scripts/validate_plugin.py \
   ./widgets/org.example.myclock
 ```
 
