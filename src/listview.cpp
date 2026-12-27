@@ -10,6 +10,7 @@
 
 #include <QEvent>
 #include <QApplication>
+#include <QCursor>
 #include <QKeyEvent>
 #include <QDebug>
 #include <QTimer>
@@ -36,11 +37,7 @@ ListView::ListView(QWidget *parent)
     setMouseTracking(true);
     viewport()->setMouseTracking(true);
 
-    QScroller::grabGesture(this, QScroller::LeftMouseButtonGesture);
-    QScroller *scroller = QScroller::scroller(this);
-    QScrollerProperties sp;
-    sp.setScrollMetric(QScrollerProperties::VerticalOvershootPolicy, QScrollerProperties::OvershootWhenScrollable);
-    scroller->setScrollerProperties(sp);
+    // 不使用 QScroller 的左键拖动滚动手势，避免抢占卡片拖拽事件
 }
 
 void ListView::keyPressEvent(QKeyEvent *event)
@@ -182,6 +179,10 @@ void ListView::mousePressEvent(QMouseEvent *event)
 void ListView::mouseReleaseEvent(QMouseEvent *event)
 {
     QListView::mouseReleaseEvent(event);
+    if (m_dragging) {
+        // 兜底：若全局区域监听不可用，仍可用释放时的全局坐标放置
+        Q_EMIT dragReleased(QCursor::pos());
+    }
     resetReadyDragState();
 }
 

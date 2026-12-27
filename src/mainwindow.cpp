@@ -309,8 +309,9 @@ void MainWindow::registerMonitor()
     connect(m_regionMonitor, &DRegionMonitor::buttonRelease, this, [ = ](const QPoint &p, const int flag) {
         Q_UNUSED(flag);
         if (m_draggingItem) {
-            placeWidgetAt(m_draggingItem, p);
+            ItemData *item = m_draggingItem;
             m_draggingItem.clear();
+            placeWidgetAt(item, p);
             return;
         }
         if (!geometry().contains(p))
@@ -514,6 +515,13 @@ void MainWindow::initConnect()
     // 从卡片开始拖拽：记录待放置的小组件，由全局鼠标释放事件决定落点
     connect(m_listview, &ListView::dragStarted, this, [this](ItemData *item) {
         m_draggingItem = item;
+    });
+    connect(m_listview, &ListView::dragReleased, this, [this](const QPoint &pos) {
+        if (m_draggingItem) {
+            ItemData *item = m_draggingItem;
+            m_draggingItem.clear();
+            placeWidgetAt(item, pos);
+        }
     });
 
     connect(m_itemDelegate, &ItemDelegate::focusEscapeRequested, this, [this](bool forward) {
@@ -750,6 +758,7 @@ bool MainWindow::event(QEvent *event)
 
 void MainWindow::placeWidgetAt(ItemData *item, const QPoint &pos)
 {
+    qInfo() << "placeWidgetAt" << (item ? item->id : QString()) << pos;
     if (!item)
         return;
 

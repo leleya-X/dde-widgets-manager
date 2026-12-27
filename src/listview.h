@@ -44,6 +44,7 @@ public:
 Q_SIGNALS:
     void extract(const QModelIndex &index);
     void dragStarted(ItemData *item);
+    void dragReleased(const QPoint &globalPos);
 
 protected:
     virtual void mousePressEvent(QMouseEvent *event) override;
