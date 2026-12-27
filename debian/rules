@@ -1,0 +1,41 @@
+#!/usr/bin/make -f
+# 无 debhelper 依赖的极简 rules：QML-only 插件无需编译
+PKG := dde-plugin-manager
+VERSION := $(shell dpkg-parsechangelog -S Version)
+ARCH := all
+PKGDIR := debian/$(PKG)
+
+build:
+	@echo "QML-only plugin: nothing to compile"
+
+install: build
+	rm -rf $(PKGDIR)
+	install -d $(PKGDIR)/usr/share/dde-shell
+	cp -r org.example.pluginmanager $(PKGDIR)/usr/share/dde-shell/
+	rm -f $(PKGDIR)/usr/share/dde-shell/org.example.pluginmanager/applets.json
+	chmod -R u=rwX,go=rX $(PKGDIR)/usr/share/dde-shell/org.example.pluginmanager
+	install -d $(PKGDIR)/usr/libexec/dde-plugin-manager
+	install -m 755 scripts/scan_applets.py $(PKGDIR)/usr/libexec/dde-plugin-manager/scan_applets.py
+	install -d $(PKGDIR)/usr/bin
+	install -m 755 debian/dde-plugin-manager-scan $(PKGDIR)/usr/bin/dde-plugin-manager-scan
+	install -d $(PKGDIR)/usr/share/applications
+	install -m 644 debian/dde-plugin-manager.desktop $(PKGDIR)/usr/share/applications/dde-plugin-manager.desktop
+	install -d $(PKGDIR)/etc/xdg/autostart
+	install -m 644 debian/org.example.pluginmanager-autostart.desktop $(PKGDIR)/etc/xdg/autostart/org.example.pluginmanager.desktop
+	install -d $(PKGDIR)/usr/share/doc/$(PKG)
+	install -m 644 README.md $(PKGDIR)/usr/share/doc/$(PKG)/README.md
+	install -m 644 debian/copyright $(PKGDIR)/usr/share/doc/$(PKG)/copyright
+	gzip -9nc debian/changelog > $(PKGDIR)/usr/share/doc/$(PKG)/changelog.Debian.gz
+	chmod 644 $(PKGDIR)/usr/share/doc/$(PKG)/changelog.Debian.gz
+	install -d $(PKGDIR)/DEBIAN
+	dpkg-gencontrol -p$(PKG) -P$(PKGDIR) -v$(VERSION)
+	install -m 755 debian/postinst $(PKGDIR)/DEBIAN/postinst
+	install -m 755 debian/postrm $(PKGDIR)/DEBIAN/postrm
+
+binary: install
+	dpkg-deb --root-owner-group -b $(PKGDIR) ../$(PKG)_$(VERSION)_$(ARCH).deb
+
+clean:
+	rm -rf $(PKGDIR)
+
+.PHONY: build install binary clean

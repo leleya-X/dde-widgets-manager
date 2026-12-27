@@ -1,0 +1,7 @@
+dde-plugin-manager (1.0.0) unstable; urgency=medium
+
+  * Initial release.
+  * QML-only dde-shell panel plugin with DTK + HIG + Xingyun design.
+  * Applet enable/disable via DConfig (org.deepin.dde.shell).
+
+ -- Deepin Plugin Research Contributors <lux1122@localhost>  Sun, 27 Dec 2026 12:30:00 +0800

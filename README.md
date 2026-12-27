@@ -21,13 +21,16 @@
 │   ├── AppletRow.qml       # 单条 applet 行 + D.Config 绑定
 │   ├── Theme.js            # HIG/行云设计令牌（间距/圆角/字阶/动效）
 │   └── applets.json        # 由脚本生成的清单（gitignore）
+├── debian/                 # Debian 打包元数据（control/rules/postinst/copyright/...）
 ├── scripts/
 │   ├── scan_applets.py     # 扫描 dde-shell 插件包 → applets.json
 │   ├── run-demo.sh         # 开发期直接运行
-│   └── install.sh          # 安装到 ~/.local/share/dde-shell + 自启动
+│   ├── install.sh          # 用户级安装到 ~/.local/share/dde-shell + 自启动
+│   └── build-deb.sh        # 构建 .deb 到 dist/
 ├── docs/
 │   ├── DESIGN.md           # HIG / 行云规范落地说明
-│   └── DCONFIG.md          # DConfig 集成细节与实测结论
+│   ├── DCONFIG.md          # DConfig 集成细节与实测结论
+│   └── PACKAGING.md        # deb 打包与分发说明
 └── LICENSE (MIT)
 ```
 
@@ -44,6 +47,9 @@ python3 scripts/scan_applets.py
 
 # 3. 可选：安装到用户目录并写自启动
 ./scripts/install.sh
+
+# 4. 打包为 deb（输出到 dist/）
+./scripts/build-deb.sh
 ```
 
 ## DConfig 集成（核心）

@@ -1,0 +1,16 @@
+Source: dde-plugin-manager
+Section: utils
+Priority: optional
+Maintainer: Deepin Plugin Research Contributors <lux1122@localhost>
+Build-Depends: dpkg-dev, python3
+Rules-Requires-Root: no
+Standards-Version: 4.6.2
+
+Package: dde-plugin-manager
+Architecture: all
+Depends: dde-shell (>= 6.0), python3
+Description: DDE plugin manager for dde-shell applets
+ A QML-only dde-shell panel plugin that lists installed dde-shell applets
+ and toggles their enabled state through DConfig (appid/resource
+ org.deepin.dde.shell, subpath /<pluginId>, key enable).
+ Built with DTK controls, HIG and deepin Xingyun design tokens.

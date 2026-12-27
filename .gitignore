@@ -1,2 +1,6 @@
 org.example.pluginmanager/applets.json
 __pycache__/
+build/
+dist/
+debian/dde-plugin-manager/
+debian/files
