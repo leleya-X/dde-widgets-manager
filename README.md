@@ -2,7 +2,7 @@
 
 基于 **dde-clipboard 项目源码改造** 的 DDE 桌面插件管理器（C++/DTK Widgets）。
 前端完全复用剪切板的 MainWindow / ListView / ItemDelegate / ItemWidget / TipsWidget /
-IconButton 源码与交互，只把卡片内容换成**桌面插件条目**与启用开关；**不管理 dde-shell 系统 applet**。
+IconButton 源码与交互，只把卡片内容换成**桌面插件预览图**与插件条目；**不管理 dde-shell 系统 applet**。
 
 ## 与 dde-clipboard 的关系（源码复用清单）
 
@@ -13,7 +13,7 @@ IconButton 源码与交互，只把卡片内容换成**桌面插件条目**与�
 | `src/mainwindow.cpp/.h` | 原样复用：右侧全高毛玻璃面板、标题栏、提示条、列表、D-Bus Toggle/Show/Hide、失活隐藏、DRegionMonitor 点窗外隐藏、层壳定位；仅改标题/按钮文案、按钮行为（新插件安装）、模型类型 |
 | `src/listview.cpp/.h` | 复用：滚动/键盘切换/显示动画；去掉剪贴板拖拽 MIME 逻辑 |
 | `src/itemdelegate.cpp/.h` | 基本原样复用：`ItemWidget` 创建、尺寸 280×200+10、Tab 焦点切换 |
-| `src/itemwidget.cpp/.h` | 复用其 initUI 布局与 paintEvent 绘制（圆角 8、Base alpha 80/200、标题区 alpha 80）；数据绑定改为插件信息，右侧关闭按钮改为 `DSwitchButton` |
+| `src/itemwidget.cpp/.h` | 复用其 initUI 布局与 paintEvent 绘制（圆角 8、Base alpha 80/200、标题区 alpha 80）；数据绑定改为插件信息，卡片内容改为插件预览图，左上角为卸载按钮 |
 | `src/tipswidget.cpp/.h`、`src/iconbutton.cpp/.h` | 原样复用，仅替换提示文案 |
 | `src/displaymanager/*`、`dbus/*.xml`、`src/constants.h` | 原样复用（屏幕/dock 几何、层壳边距常量） |
 | `src/pluginmodel.cpp/.h` | 由 `clipboardmodel` 改造：数据源从剪贴板历史替换为扫描 dde-shell 插件包目录 |
@@ -26,8 +26,8 @@ IconButton 源码与交互，只把卡片内容换成**桌面插件条目**与�
   `/usr/share/dde-shell`、linglong 目录
 - **过滤掉 `org.deepin.ds.*` / `org.deepin.dde.*` 系统 applet**，只列出第三方桌面插件
   （例如 `dde-desktop-widget-demo` 的 `org.example.dtkwidget`）
-- 卡片展示的是**可放置到桌面的小组件**（读取插件 metadata 的 `Name` / `Description`），
-  不是插件 ID/版本/路径等描述
+- 卡片展示的是**可放置到桌面的小组件**（标题读取 metadata 的 `Name`，主体显示
+  `Preview` 预览图；不再显示 Description 和底部拖动提示），不是插件 ID/版本/路径等描述
 - **拖拽放置 / 多实例**：按住卡片拖出面板，松开鼠标时在落点**新建一个**小组件实例；
   同一插件类型可以多次拖出，得到多个互相独立的小组件（对应 KDE 可重复添加同一个
   插件）。每个实例有独立 UUID 和状态文件

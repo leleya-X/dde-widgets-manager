@@ -15,19 +15,94 @@
 #include <QApplication>
 #include <QDrag>
 #include <QMimeData>
+#include <QPen>
 #include <QPixmap>
+#include <QResizeEvent>
 #include "droptarget.h"
 #include <DFontSizeManager>
 
 #define HoverAlpha 200
 #define UnHoverAlpha 80
 
+class ItemPreviewLabel : public DLabel
+{
+public:
+    explicit ItemPreviewLabel(QWidget *parent = nullptr)
+        : DLabel(parent)
+    {
+        setAlignment(Qt::AlignCenter);
+        setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
+        setFocusPolicy(Qt::NoFocus);
+        setAttribute(Qt::WA_TransparentForMouseEvents, true);
+    }
+
+    void setSourcePixmap(const QPixmap &pixmap)
+    {
+        m_source = pixmap;
+        updatePixmap();
+    }
+
+    QSize sizeHint() const override { return QSize(0, 0); }
+    QSize minimumSizeHint() const override { return QSize(0, 0); }
+
+protected:
+    void resizeEvent(QResizeEvent *event) override
+    {
+        DLabel::resizeEvent(event);
+        updatePixmap();
+    }
+
+private:
+    void updatePixmap()
+    {
+        if (width() <= 0 || height() <= 0) {
+            setPixmap(QPixmap());
+            return;
+        }
+        if (m_source.isNull()) {
+            QPixmap fallback(size());
+            fallback.fill(Qt::transparent);
+            QPainter painter(&fallback);
+            painter.setRenderHint(QPainter::Antialiasing, true);
+
+            const qreal w = width();
+            const qreal h = height();
+            const QRectF frame(w * 0.18, h * 0.18, w * 0.64, h * 0.64);
+            QColor color = palette().color(QPalette::WindowText);
+            color.setAlpha(65);
+            QPen pen(color, qMax(1.0, h / 110.0));
+            pen.setJoinStyle(Qt::RoundJoin);
+            painter.setPen(pen);
+            painter.setBrush(Qt::NoBrush);
+            painter.drawRoundedRect(frame, h * 0.08, h * 0.08);
+
+            QColor accent = palette().color(QPalette::Highlight);
+            accent.setAlpha(75);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(accent);
+            const qreal barHeight = qMax(2.0, h * 0.045);
+            painter.drawRoundedRect(QRectF(frame.left() + w * 0.06,
+                                          frame.top() + h * 0.14,
+                                          w * 0.20, barHeight),
+                                    barHeight / 2.0, barHeight / 2.0);
+            painter.drawRoundedRect(QRectF(frame.left() + w * 0.06,
+                                          frame.top() + h * 0.28,
+                                          w * 0.34, barHeight),
+                                    barHeight / 2.0, barHeight / 2.0);
+            setPixmap(fallback);
+            return;
+        }
+        setPixmap(m_source.scaled(size(), Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    }
+
+    QPixmap m_source;
+};
+
 ItemWidget::ItemWidget(QPointer<ItemData> data, QWidget *parent)
     : DWidget(parent)
     , m_data(data)
     , m_nameLabel(new DLabel(this))
-    , m_contentLabel(new DLabel(this))
-    , m_statusLabel(new DLabel(this))
+    , m_previewLabel(new ItemPreviewLabel(this))
 {
     initUI();
     initData(m_data);
@@ -63,16 +138,11 @@ void ItemWidget::initUI()
     mainLayout->setContentsMargins(0, 0, 0, 0);
     mainLayout->addWidget(titleWidget, 0, Qt::AlignTop);
 
-    QHBoxLayout *layout = new QHBoxLayout;
-    layout->setContentsMargins(ContentMargin, 0, ContentMargin, 0);
-    layout->addWidget(m_contentLabel, 0, Qt::AlignCenter);
-    mainLayout->addLayout(layout, 0);
-    mainLayout->addWidget(m_statusLabel, 0, Qt::AlignBottom);
-
-    m_contentLabel->setAlignment(Qt::AlignCenter);
-    m_contentLabel->setWordWrap(true);
-    m_statusLabel->setFixedHeight(ItemStatusBarHeight);
-    m_statusLabel->setAlignment(Qt::AlignCenter);
+    // 描述和底部拖动提示由插件预览图替换
+    auto *previewLayout = new QVBoxLayout;
+    previewLayout->setContentsMargins(ContentMargin, ItemMargin, ContentMargin, ItemMargin);
+    previewLayout->addWidget(m_previewLabel, 1);
+    mainLayout->addLayout(previewLayout, 1);
 
     setHoverAlpha(HoverAlpha);
     setUnHoverAlpha(UnHoverAlpha);
@@ -81,17 +151,11 @@ void ItemWidget::initUI()
     setFocusPolicy(Qt::StrongFocus);
     setMouseTracking(true);
     m_nameLabel->setMouseTracking(true);
-    m_contentLabel->setMouseTracking(true);
-    m_statusLabel->setMouseTracking(true);
 
     DFontSizeManager::instance()->bind(m_nameLabel, DFontSizeManager::T4);
-    DFontSizeManager::instance()->bind(m_contentLabel, DFontSizeManager::T8);
-    DFontSizeManager::instance()->bind(m_statusLabel, DFontSizeManager::T8);
 
     // 鼠标事件统一由卡片本身接收，用于拖拽
     m_nameLabel->setAttribute(Qt::WA_TransparentForMouseEvents, true);
-    m_contentLabel->setAttribute(Qt::WA_TransparentForMouseEvents, true);
-    m_statusLabel->setAttribute(Qt::WA_TransparentForMouseEvents, true);
 }
 
 void ItemWidget::initData(QPointer<ItemData> data)
@@ -100,8 +164,10 @@ void ItemWidget::initData(QPointer<ItemData> data)
         return;
 
     m_nameLabel->setText(data->title());
-    m_contentLabel->setText(data->description());
-    updateStatus();
+    QPixmap preview;
+    if (!data->previewPath.isEmpty())
+        preview.load(data->previewPath);
+    m_previewLabel->setSourcePixmap(preview);
 }
 
 void ItemWidget::initConnect()
@@ -110,13 +176,6 @@ void ItemWidget::initConnect()
         if (m_data)
             Q_EMIT uninstallRequested(m_data->id);
     });
-}
-
-void ItemWidget::updateStatus()
-{
-    if (!m_data)
-        return;
-    m_statusLabel->setText(m_data->statusText());
 }
 
 const QPointer<ItemData> ItemWidget::itemData()

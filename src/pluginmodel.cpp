@@ -6,6 +6,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSet>
@@ -124,6 +125,28 @@ void PluginModel::reload()
             item->widgetMinWidth = qMax(0, plugin.value(QStringLiteral("MinWidth")).toInt(0));
             item->widgetMinHeight = qMax(0, plugin.value(QStringLiteral("MinHeight")).toInt(0));
             item->path = root.absoluteFilePath(sub);
+            const QDir pluginDir(item->path);
+            const QString pluginRoot = pluginDir.canonicalPath();
+            QStringList previewNames;
+            const QString declaredPreview = plugin.value(QStringLiteral("Preview")).toString();
+            if (!declaredPreview.isEmpty())
+                previewNames << declaredPreview;
+            previewNames << QStringLiteral("preview.png")
+                         << QStringLiteral("preview.jpg")
+                         << QStringLiteral("preview.jpeg")
+                         << QStringLiteral("preview.webp")
+                         << QStringLiteral("preview.svg");
+            for (const QString &previewName : previewNames) {
+                const QFileInfo previewInfo(pluginDir.absoluteFilePath(previewName));
+                if (!previewInfo.isFile())
+                    continue;
+                const QString canonicalPreview = previewInfo.canonicalFilePath();
+                if (pluginRoot.isEmpty() || canonicalPreview.isEmpty()
+                        || !canonicalPreview.startsWith(pluginRoot + QDir::separator()))
+                    continue;
+                item->previewPath = canonicalPreview;
+                break;
+            }
             item->source = dir.startsWith(QDir::homePath()) ? QStringLiteral("user") : QStringLiteral("system");
             item->isRoot = (item->containmentType == QLatin1String("Panel") && item->parentId.isEmpty());
 

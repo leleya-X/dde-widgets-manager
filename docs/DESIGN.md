@@ -8,8 +8,8 @@ deepin-community/dde-clipboard）源码后做最小改动：
 - 显示/隐藏：`showAni()/hideAni()`、`WindowDeactivate` 隐藏、`DRegionMonitor` 点击窗外隐藏
   —— `MainWindow::event()/registerMonitor()`
 - 列表：`ListView` + `ItemDelegate`，卡片宽 280、高 200、下方间距 10
-- 卡片：`ItemWidget::initUI()/paintEvent()` 的圆角 8、标题区 36、状态栏 30、
-  内容区左右边距 21、Base alpha 80/200
+- 卡片：`ItemWidget::initUI()/paintEvent()` 的圆角 8、标题区 36、预览区左右边距 21、
+  Base alpha 80/200
 - 提示条：`TipsWidget` 280×30 圆角 6、Base alpha 60
 - 按钮：`IconButton` 文字按钮（卡片卸载 / 新插件 / 编辑模式 / 提示条关闭）
 
@@ -18,8 +18,8 @@ deepin-community/dde-clipboard）源码后做最小改动：
    `org.deepin.dde.*` 系统 applet，只保留第三方桌面插件
 2. `ItemData` 字段替换为插件元数据；通过 `Dtk::Core::DConfig` 显式读写
    `org.deepin.dde.shell / org.deepin.dde.shell / /<pluginId> / enable`
-3. `ItemWidget` 右侧关闭按钮位置改为 `DSwitchButton`，内容区显示父级/版本/分类/路径，
-   状态栏显示 类型 · 来源 · 启用状态
+3. `ItemWidget` 内容区由插件预览图替换（`metadata.Preview` 或包内 `preview.*` 自动发现），
+   不再显示描述文字和底部“拖动到桌面放置”提示；左上角为卸载按钮
 4. `MainWindow` 标题改为“插件管理器”，原清除按钮改为“新插件”（文件选择器安装标准
    插件包；不再提供单独刷新按钮），提示条文案改为插件提示，标题栏“编辑模式”在
    非空时显示

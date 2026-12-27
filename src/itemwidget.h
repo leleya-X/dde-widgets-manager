@@ -16,11 +16,12 @@
 DWIDGET_USE_NAMESPACE
 
 class IconButton;
+class ItemPreviewLabel;
 
 /*!
  * \~chinese \class ItemWidget
- * \~chinese \brief 基于 dde-clipboard 的 ItemWidget 改造：保留标题区/内容区/状态栏/
- * 圆角与悬停透明度绘制，仅把卡片内容换成插件信息，右侧操作改为启用开关。
+ * \~chinese \brief 基于 dde-clipboard 的 ItemWidget 改造：保留标题区、圆角与
+ * 悬停透明度绘制；卡片内容改为插件预览图，不再显示描述和底部拖动提示。
  */
 class ItemWidget : public DWidget
 {
@@ -58,7 +59,6 @@ private:
     void initUI();
     void initData(QPointer<ItemData> data);
     void initConnect();
-    void updateStatus();
     double getOpacity() const { return 0.0; }
 
     void paintEvent(QPaintEvent *event) override;
@@ -81,9 +81,8 @@ private:
     DLabel *m_nameLabel = nullptr;
     IconButton *m_uninstallButton = nullptr;
 
-    // content / status
-    DLabel *m_contentLabel = nullptr;
-    DLabel *m_statusLabel = nullptr;
+    // 插件预览图
+    ItemPreviewLabel *m_previewLabel = nullptr;
 
     int m_radius = 8;
     int m_hoverAlpha = 200;

@@ -37,6 +37,7 @@ public:
     QString category;
     QString source;      // user / system
     QString path;
+    QString previewPath; // 插件预览图（可选，来自 metadata.Preview 或 preview.*）
     bool isRoot = false;
     bool enabled = true;
     // 桌面上的默认尺寸（宿主编辑模式需要知道组件外框大小来做命中检测）；
