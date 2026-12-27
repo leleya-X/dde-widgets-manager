@@ -7,19 +7,16 @@
 
 #include <QAbstractButton>
 #include <QDebug>
-#include <QFont>
 #include <QFontMetrics>
 #include <QGuiApplication>
 #include <QHideEvent>
 #include <QKeyEvent>
 #include <QMouseEvent>
-#include <QPalette>
 #include <QResizeEvent>
 #include <QScreen>
 #include <QShowEvent>
 #include <QWindow>
 
-#include <DFontSizeManager>
 #include <DStyle>
 
 #include <dde-shell/dlayershellwindow.h>
@@ -87,10 +84,6 @@ void DesktopEditOverlay::setupLayerShell()
 
 void DesktopEditOverlay::rebuildChrome()
 {
-    for (DLabel *label : m_nameLabels) {
-        label->hide();
-        label->deleteLater();
-    }
     for (DIconButton *button : m_closeButtons) {
         button->hide();
         button->deleteLater();
@@ -99,24 +92,10 @@ void DesktopEditOverlay::rebuildChrome()
         panel->hide();
         delete panel;
     }
-    m_nameLabels.clear();
     m_closeButtons.clear();
     m_configPanels.clear();
 
     for (const WidgetInfo &widget : m_widgets) {
-        // 每个实例常驻的原生名字标签：普通 DTK DLabel，工具提示配色，不转发鼠标
-        auto *label = new DLabel(this);
-        label->setText(widget.name);
-        label->setAttribute(Qt::WA_TransparentForMouseEvents, true);
-        label->setFocusPolicy(Qt::NoFocus);
-        label->setAutoFillBackground(true);
-        label->setBackgroundRole(QPalette::ToolTipBase);
-        label->setForegroundRole(QPalette::ToolTipText);
-        label->setAlignment(Qt::AlignCenter);
-        DFontSizeManager::instance()->bind(label, DFontSizeManager::T8, QFont::Medium);
-        label->setMargin(QFontMetrics(label->font()).height() / 4);
-        m_nameLabels.append(label);
-
         // 每个实例常驻的移除按钮：默认 DTK DIconButton（原生关闭图标，不做自定义底色）
         auto *button = new DIconButton(DStyle::SP_CloseButton, this);
         button->setFocusPolicy(Qt::NoFocus);
@@ -251,50 +230,27 @@ void DesktopEditOverlay::writePlacement(const WidgetInfo &widget)
 void DesktopEditOverlay::updateChrome()
 {
     for (int i = 0; i < m_widgets.size(); ++i) {
-        if (i >= m_nameLabels.size() || i >= m_closeButtons.size()
-                || i >= m_configPanels.size())
+        if (i >= m_closeButtons.size() || i >= m_configPanels.size())
             break;
 
         const QRect wr = localRect(m_widgets.at(i).rect);
 
-        DLabel *label = m_nameLabels.at(i);
-        label->adjustSize();
-        const int labelMargin = QFontMetrics(label->font()).height() / 4;
-
         DesktopEditConfigPanel *configPanel = m_configPanels.at(i);
         const QSize configSize = configPanel->sizeHint();
+        const int panelMargin = configPanel->fontMetrics().height() / 4;
 
         int configX = wr.x() + (wr.width() - configSize.width()) / 2;
-        int configY = wr.y() + wr.height() + labelMargin;
-        bool configAbove = false;
+        int configY = wr.y() + wr.height() + panelMargin;
         if (configY + configSize.height() > height()) {
-            const int aboveY = wr.y() - configSize.height() - labelMargin;
-            if (aboveY >= 0) {
+            const int aboveY = wr.y() - configSize.height() - panelMargin;
+            if (aboveY >= 0)
                 configY = aboveY;
-                configAbove = true;
-            } else {
+            else
                 // 上下都放不下时退到组件底部内侧
-                configY = wr.y() + wr.height() - configSize.height() - labelMargin;
-            }
+                configY = wr.y() + wr.height() - configSize.height() - panelMargin;
         }
         configX = qBound(0, configX, qMax(0, width() - configSize.width()));
         configY = qBound(0, configY, qMax(0, height() - configSize.height()));
-
-        int nameX = wr.x() + labelMargin;
-        int nameY = wr.y() - label->height() - labelMargin;
-        if (configAbove) {
-            // “配置XXX”占用了组件上方时，名称标签继续放在它上方；仍放不下则收进组件顶部
-            nameY = configY - label->height() - labelMargin;
-            if (nameY < 0)
-                nameY = wr.y() + labelMargin;
-        } else if (nameY < 0) {
-            nameY = wr.y() + labelMargin;
-        }
-        nameX = qBound(0, nameX, qMax(0, width() - label->width()));
-        nameY = qBound(0, nameY, qMax(0, height() - label->height()));
-        label->move(nameX, nameY);
-        label->show();
-        label->raise();
 
         // 配置框和顶部“完成”工具条一样是独立的小顶层窗口；这里只设置它在当前
         // 屏幕上的位置。设置窗口打开期间先隐藏，避免压在标准对话框上。

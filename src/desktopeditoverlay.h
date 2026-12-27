@@ -4,7 +4,6 @@
 #ifndef DESKTOPEDITOVERLAY_H
 #define DESKTOPEDITOVERLAY_H
 
-#include <DLabel>
 #include <DIconButton>
 
 #include <QList>
@@ -24,10 +23,9 @@ class DesktopEditConfigPanel;
  *
  * 编辑层的界面元素全部使用 DTK 原生控件：顶部“完成”工具条是独立的
  * DesktopEditToolbar 顶层 DBlurEffectWidget 窗口；本窗口提供全屏输入层、
- * 每个实例的 DLabel 名标签、默认 DIconButton 移除按钮，以及底部的
- * “配置<组件名>”入口（底部不够时放到顶部）。配置入口的框体是独立的顶层
- * DesktopEditConfigPanel 小窗口，和“完成”工具条一样只模糊自身范围；按钮仍
- * 是原来的 DTK DCommandLinkButton。
+ * 每个实例的默认 DIconButton 移除按钮，以及底部的“配置<组件名>”入口（底部
+ * 不够时放到顶部）。配置入口的框体是独立的顶层 DesktopEditConfigPanel 小窗口，
+ * 和“完成”工具条一样只模糊自身范围；按钮仍是原来的 DTK DCommandLinkButton。
  */
 class DesktopEditOverlay : public QWidget
 {
@@ -82,7 +80,6 @@ private:
     bool m_writeWarned = false;
     bool m_configPanelsSuppressed = false;
 
-    QList<Dtk::Widget::DLabel *> m_nameLabels;
     QList<Dtk::Widget::DIconButton *> m_closeButtons;
     QList<DesktopEditConfigPanel *> m_configPanels;
     quint8 m_panelMaskAlpha = 204;
