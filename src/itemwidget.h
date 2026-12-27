@@ -45,6 +45,8 @@ public:
 Q_SIGNALS:
     void hideWindow();
     void hoverStateChanged(bool);
+    void dragStarted();
+    void dragFinished();
 
 public Q_SLOTS:
     void onHoverStateChanged(bool hover);

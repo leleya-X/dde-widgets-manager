@@ -213,10 +213,12 @@ void ItemWidget::startDrag()
     drag->setPixmap(pixmap);
     drag->setHotSpot(QPoint(pixmap.width() / 2, pixmap.height() / 2));
 
+    Q_EMIT dragStarted();
     DropTarget::instance()->showForDrag();
     drag->exec(Qt::CopyAction, Qt::CopyAction);
     DropTarget::instance()->hideAfterDrag();
     m_dragging = false;
+    Q_EMIT dragFinished();
 }
 
 void ItemWidget::paintEvent(QPaintEvent *event)

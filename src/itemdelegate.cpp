@@ -35,6 +35,8 @@ QWidget *ItemDelegate::createEditor(QWidget *parent, const QStyleOptionViewItem 
     ItemWidget *w = new ItemWidget(data, parent);
     w->installEventFilter(parent);
     connect(w, &ItemWidget::hideWindow, this, &ItemDelegate::hideWindow);
+    connect(w, &ItemWidget::dragStarted, this, &ItemDelegate::widgetDragStarted);
+    connect(w, &ItemWidget::dragFinished, this, &ItemDelegate::widgetDragFinished);
     return w;
 }
 

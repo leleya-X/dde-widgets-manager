@@ -34,6 +34,8 @@ IconButton 源码与交互，只把卡片内容换成**桌面插件条目**与�
   `~/.config/dde-plugin-manager/instances/<uuid>.json`，管理器以
   `dde-shell -p <pluginId> dde-plugin-manager-instance=file:///.../<uuid>.json`
   启动该实例的进程，实例之间互不影响。
+  从卡片开始拖动时右侧栏位立即收起；放下插件（或取消拖拽）后重新展开，拖放释放
+  本身不会触发失焦/外部点击自动隐藏。
 - **编辑模式（对标 KDE Plasma 桌面编辑模式）**：点击标题栏“编辑模式”后管理器隐藏，
   在所有屏幕显示一层全屏桌面编辑层（`LayerButtom`，高于桌面图标/小组件、低于普通
   应用窗口）；顶部出现“拖动桌面小组件调整位置”工具条。直接按住组件拖动：

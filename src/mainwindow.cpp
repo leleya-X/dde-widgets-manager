@@ -413,6 +413,10 @@ void MainWindow::registerMonitor()
             placeWidgetAt(item, p);
             return;
         }
+        if (cardDragGuardActive()) {
+            // 卡片拖放结束时同一次鼠标释放/失焦不要再次把刚展开的栏位收起
+            return;
+        }
         if (!geometry().contains(p))
             if (!isHidden()) {
                 hideAni();
@@ -620,6 +624,26 @@ void MainWindow::initConnect()
 
     connect(m_itemDelegate, &ItemDelegate::hideWindow, this, [ = ] {
         hideAni();
+    });
+
+    // 从卡片开始拖出桌面小组件时先收起右侧栏位；拖放结束（放下或取消）后再展开。
+    connect(m_itemDelegate, &ItemDelegate::widgetDragStarted, this, [this]() {
+        m_cardDragActive = true;
+        // 延迟到 QDrag 自己的事件循环启动后再收起，避免拖拽源窗口先隐藏导致拖拽起不来
+        QTimer::singleShot(0, this, [this]() {
+            if (!m_cardDragActive)
+                return;
+            if (m_trickTimer->isActive())
+                m_trickTimer->stop();
+            hideAni();
+        });
+    });
+    connect(m_itemDelegate, &ItemDelegate::widgetDragFinished, this, [this]() {
+        m_cardDragActive = false;
+        m_lastCardDragFinished.restart();
+        if (m_trickTimer->isActive())
+            m_trickTimer->stop();
+        showAni();
     });
 
     // 对照文件管理器画布 drop：DropTarget 收到 dropEvent 后按 drop 的 MIME 查找插件并放置
@@ -860,7 +884,8 @@ QScreen *MainWindow::screenForDockCenter(const QRect &dockRectInDevicePixels) co
 bool MainWindow::event(QEvent *event)
 {
     if (event->type() == QEvent::WindowDeactivate) {
-        hideAni();
+        if (!cardDragGuardActive())
+            hideAni();
     }
 
     return DBlurEffectWidget::event(event);
@@ -889,10 +914,15 @@ void MainWindow::RemoveInstance(const QString &instanceId)
 void MainWindow::placeWidgetAt(ItemData *item, const QPoint &pos)
 {
     qInfo() << "placeWidgetAt" << (item ? item->id : QString()) << pos;
-    if (addInstanceAt(item, pos))
-        hideAni();
-    else
+    if (!addInstanceAt(item, pos))
         qWarning() << "failed to place widget instance for" << (item ? item->id : QString());
+}
+
+bool MainWindow::cardDragGuardActive() const
+{
+    return m_cardDragActive
+            || (m_lastCardDragFinished.isValid()
+                && m_lastCardDragFinished.elapsed() < CardDragReleaseGuardMs);
 }
 
 ItemData *MainWindow::itemForPlugin(const QString &pluginId) const

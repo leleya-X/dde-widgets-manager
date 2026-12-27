@@ -38,6 +38,7 @@ inline constexpr int TextContentTopMargin = 20;
 inline constexpr int TextLineSpacing = 8;           //文本行间距
 inline constexpr int MinFontLeading = 2;            // Minimum font leading for special fonts
 inline constexpr int AnimationTime = 300;           //ms
+inline constexpr int CardDragReleaseGuardMs = 300;  // 拖放结束后短暂忽略外部点击/失焦自动隐藏
 inline constexpr int CloseButtonSize = 20;
 inline constexpr int TipWidgetWidth = 280;
 inline constexpr int TipWidgetHeight = 30;

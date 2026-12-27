@@ -55,6 +55,8 @@ Q_SIGNALS:
      */
     void hideWindow();
     void focusEscapeRequested(bool forward);
+    void widgetDragStarted();
+    void widgetDragFinished();
 };
 
 #endif // LISTDELEGATE_H

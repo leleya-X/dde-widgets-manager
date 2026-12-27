@@ -26,6 +26,7 @@
 #include <DIconButton>
 #include <DConfig>
 #include <dde-shell/dlayershellwindow.h>
+#include <QElapsedTimer>
 
 DCORE_USE_NAMESPACE
 DWIDGET_USE_NAMESPACE
@@ -193,6 +194,7 @@ private:
      */
     void setFocusToItem(int row, bool focusCloseButton = false);
     void placeWidgetAt(ItemData *item, const QPoint &pos);
+    bool cardDragGuardActive() const;
     ItemData *itemForPlugin(const QString &pluginId) const;
     bool addInstanceAt(ItemData *item, const QPoint &center);
     void removeInstance(const QString &instanceId);
@@ -248,6 +250,8 @@ private:
     
     bool m_showTipsWidget = true;
     QPointer<ItemData> m_draggingItem;
+    bool m_cardDragActive = false;
+    QElapsedTimer m_lastCardDragFinished;
 };
 
 #endif // MAINWINDOW_H
