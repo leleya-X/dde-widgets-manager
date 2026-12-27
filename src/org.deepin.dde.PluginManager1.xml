@@ -7,6 +7,9 @@
     </method>
     <method name="Hide">
     </method>
+    <method name="SetEditMode">
+      <arg type="b" name="on" direction="in"/>
+    </method>
     <property name="clipboardVisible" access="read" type="b">
     </property>
     <signal name="clipboardVisibleChanged">

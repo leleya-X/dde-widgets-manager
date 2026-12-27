@@ -39,6 +39,10 @@ public:
     QString path;
     bool isRoot = false;
     bool enabled = true;
+    // 桌面上的默认尺寸（宿主编辑模式需要知道组件外框大小来做命中检测）；
+    // 来自 metadata.json 的 Plugin.Width / Plugin.Height
+    int widgetWidth = 300;
+    int widgetHeight = 128;
 
     // 兼容剪切板 ItemWidget / ItemDelegate / ListView 使用的接口
     QString title() { return displayName.isEmpty() ? id : displayName; }

@@ -10,6 +10,7 @@
 #include "constants.h"
 #include "listview.h"
 #include "iconbutton.h"
+#include "desktopeditoverlay.h"
 #include "display1interface.h"
 #include "display1monitorinterface.h"
 #include "dock1interface.h"
@@ -33,7 +34,6 @@ DGUI_USE_NAMESPACE
 class QPushButton;
 class QPropertyAnimation;
 class QSequentialAnimationGroup;
-class QTcpServer;
 
 using DBusDisplay = org::deepin::dde::Display1;
 using DisplayMonitor = org::deepin::dde::display1::Monitor;
@@ -95,6 +95,11 @@ public Q_SLOTS:
 
     void Show();
     void Hide();
+    /*!
+     * \~chinese \name SetEditMode
+     * \~chinese \brief 进入/退出桌面编辑模式（供桌面右键菜单、脚本等外部入口调用）
+     */
+    void SetEditMode(bool on);
 
 Q_SIGNALS: // SIGNALS
     void clipboardVisibleChanged(bool visible);
@@ -178,9 +183,12 @@ private:
     void setFocusToItem(int row, bool focusCloseButton = false);
     void placeWidgetAt(ItemData *item, const QPoint &pos);
     void spawnWidget(ItemData *item);
+    void startPlacedWidgets();
     void setEditMode(bool on);
-    void startMoveServer();
-    void updatePlacementFromWidget(const QString &pluginId, int x, int y);
+    void createEditOverlays();
+    void destroyEditOverlays();
+    void refreshEditOverlay();
+    QList<DesktopEditOverlay::WidgetInfo> editWidgetsForScreen(QScreen *screen) const;
 
 private:
     DBusDisplay *m_displayInter;
@@ -191,8 +199,8 @@ private:
     DWidget *m_content;
     IconButton *m_clearButton;
     IconButton *m_editButton = nullptr;
-    QTcpServer *m_moveServer = nullptr;
     bool m_editMode = false;
+    QList<DesktopEditOverlay *> m_editOverlays;
     ListView *m_listview;
     PluginModel *m_model;
     ItemDelegate *m_itemDelegate;

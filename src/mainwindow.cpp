@@ -13,6 +13,7 @@
 #include <QKeyEvent>
 #include <QScrollBar>
 #include <QScreen>
+#include <QGuiApplication>
 #include <QPropertyAnimation>
 #include <QSequentialAnimationGroup>
 #include <QProcess>
@@ -22,11 +23,7 @@
 #include <QDir>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QTcpServer>
-#include <QTcpSocket>
-#include <QUrl>
-#include <QUrlQuery>
-#include <QHostAddress>
+#include <QSaveFile>
 
 #include <DFontSizeManager>
 #include <DGuiApplicationHelper>
@@ -53,6 +50,51 @@ static QColor outerBorderColor = QColor(0, 0, 0, static_cast<int>(0.15 * 255));
 static QColor innerBorderColor = QColor(255, 255, 255, static_cast<int>(0.2 * 255));
 #define ALPHA_OFFSET 10
 
+namespace {
+// 小组件的位置通道是插件目录的 placement.json，QML 用 XMLHttpRequest 读取它需要
+// QML_XHR_ALLOW_FILE_READ=1。安装脚本/管理器拉起的进程都带了这个变量，但升级前
+// 已经在跑的旧实例可能没有；这时重启一次，保证进入编辑模式后拖动能实时生效。
+bool widgetProcessCanReadPlacement(const QString &pluginId)
+{
+    const QDir proc(QStringLiteral("/proc"));
+    const QStringList entries = proc.entryList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks);
+    for (const QString &entry : entries) {
+        bool isPid = false;
+        entry.toInt(&isPid);
+        if (!isPid)
+            continue;
+
+        QFile cmdFile(QStringLiteral("/proc/%1/cmdline").arg(entry));
+        if (!cmdFile.open(QIODevice::ReadOnly))
+            continue;
+        const QList<QByteArray> args = cmdFile.readAll().split('\0');
+        bool isDdeShell = false;
+        int pIndex = -1;
+        for (int i = 0; i < args.size(); ++i) {
+            if (args.at(i).endsWith("dde-shell"))
+                isDdeShell = true;
+            if (args.at(i) == "-p")
+                pIndex = i;
+        }
+        if (!isDdeShell || pIndex < 0 || pIndex + 1 >= args.size()
+                || args.at(pIndex + 1) != pluginId.toUtf8()) {
+            continue;
+        }
+
+        QFile envFile(QStringLiteral("/proc/%1/environ").arg(entry));
+        if (!envFile.open(QIODevice::ReadOnly))
+            return false;
+        const QList<QByteArray> envs = envFile.readAll().split('\0');
+        for (const QByteArray &env : envs) {
+            if (env == "QML_XHR_ALLOW_FILE_READ=1")
+                return true;
+        }
+        return false;
+    }
+    return false; // 未找到正在运行的进程，调用方会重新拉起
+}
+} // namespace
+
 MainWindow::MainWindow(QWidget *parent)
     : DBlurEffectWidget(parent)
     , m_displayInter(new DBusDisplay("org.deepin.dde.Display1", "/org/deepin/dde/Display1", QDBusConnection::sessionBus(), this))
@@ -78,7 +120,6 @@ MainWindow::MainWindow(QWidget *parent)
 {
     initConfig();
     initUI();
-    startMoveServer();
     initAni();
     initConnect();
 
@@ -87,11 +128,16 @@ MainWindow::MainWindow(QWidget *parent)
     registerMonitor();
 
     installEventFilter(this);
+    QTimer::singleShot(0, this, [this]() {
+        startPlacedWidgets();
+    });
 }
 
 MainWindow::~MainWindow()
 {
-
+    for (DesktopEditOverlay *overlay : m_editOverlays)
+        delete overlay;
+    m_editOverlays.clear();
 }
 
 double MainWindow::opacity()
@@ -522,6 +568,8 @@ void MainWindow::initConnect()
         m_placeholderWidget->setVisible(!hasData);
         
         updateTipsVisibility();
+        if (m_editMode)
+            refreshEditOverlay();
     });
 
     connect(m_itemDelegate, &ItemDelegate::hideWindow, this, [ = ] {
@@ -786,6 +834,23 @@ void MainWindow::spawnWidget(ItemData *item)
     proc.startDetached();
 }
 
+void MainWindow::startPlacedWidgets()
+{
+    // 开机后由管理器负责把已放置到桌面的插件重新拉起来（相当于 plasma 恢复 applet）
+    for (ItemData *item : m_model->data()) {
+        const QString placement = QDir(item->path).absoluteFilePath(QStringLiteral("placement.json"));
+        if (!QFile::exists(placement))
+            continue;
+        if (!widgetProcessCanReadPlacement(item->id))
+            spawnWidget(item);
+    }
+}
+
+void MainWindow::SetEditMode(bool on)
+{
+    setEditMode(on);
+}
+
 void MainWindow::placeWidgetAt(ItemData *item, const QPoint &pos)
 {
     qInfo() << "placeWidgetAt" << (item ? item->id : QString()) << pos;
@@ -798,68 +863,19 @@ void MainWindow::placeWidgetAt(ItemData *item, const QPoint &pos)
         return;
     }
 
-    QFile file(dir.absoluteFilePath(QStringLiteral("placement.json")));
-    if (file.open(QIODevice::ReadWrite | QIODevice::Truncate)) {
+    QSaveFile file(dir.absoluteFilePath(QStringLiteral("placement.json")));
+    if (file.open(QIODevice::WriteOnly)) {
         QJsonObject obj;
         obj.insert(QStringLiteral("x"), pos.x());
         obj.insert(QStringLiteral("y"), pos.y());
-        obj.insert(QStringLiteral("editMode"), false);
         file.write(QJsonDocument(obj).toJson(QJsonDocument::Compact));
-        file.close();
+        file.commit();
     }
 
     spawnWidget(item);
     hideAni();
-}
-
-void MainWindow::startMoveServer()
-{
-    m_moveServer = new QTcpServer(this);
-    if (!m_moveServer->listen(QHostAddress::LocalHost, 38291)) {
-        qWarning() << "move server listen failed:" << m_moveServer->errorString();
-        return;
-    }
-    connect(m_moveServer, &QTcpServer::newConnection, this, [this]() {
-        while (QTcpSocket *sock = m_moveServer->nextPendingConnection()) {
-            connect(sock, &QTcpSocket::readyRead, this, [this, sock]() {
-                const QByteArray req = sock->readAll();
-                const QList<QByteArray> parts = req.split(' ');
-                if (parts.size() >= 2 && parts.at(0) == "GET") {
-                    const QUrl url = QUrl::fromEncoded(parts.at(1));
-                    if (url.path() == QLatin1String("/move")) {
-                        QUrlQuery query(url);
-                        updatePlacementFromWidget(query.queryItemValue(QStringLiteral("id")),
-                                                 query.queryItemValue(QStringLiteral("x")).toInt(),
-                                                 query.queryItemValue(QStringLiteral("y")).toInt());
-                    }
-                }
-                sock->write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok");
-                sock->flush();
-                sock->disconnectFromHost();
-                sock->deleteLater();
-            });
-        }
-    });
-}
-
-void MainWindow::updatePlacementFromWidget(const QString &pluginId, int x, int y)
-{
-    const auto items = m_model->data();
-    for (ItemData *item : items) {
-        if (item->id != pluginId)
-            continue;
-        QFile file(QDir(item->path).absoluteFilePath(QStringLiteral("placement.json")));
-        if (!file.open(QIODevice::ReadWrite))
-            return;
-        QJsonObject obj = QJsonDocument::fromJson(file.readAll()).object();
-        obj.insert(QStringLiteral("x"), x);
-        obj.insert(QStringLiteral("y"), y);
-        file.resize(0);
-        file.seek(0);
-        file.write(QJsonDocument(obj).toJson(QJsonDocument::Compact));
-        file.close();
-        return;
-    }
+    if (m_editMode)
+        refreshEditOverlay();
 }
 
 void MainWindow::setEditMode(bool on)
@@ -869,23 +885,104 @@ void MainWindow::setEditMode(bool on)
     m_editMode = on;
     m_editButton->setText(on ? tr("退出编辑") : tr("编辑模式"));
 
-    const auto items = m_model->data();
-    for (ItemData *item : items) {
-        QFile file(QDir(item->path).absoluteFilePath(QStringLiteral("placement.json")));
-        if (!file.exists() || !file.open(QIODevice::ReadWrite))
-            continue;
-        QJsonObject obj = QJsonDocument::fromJson(file.readAll()).object();
-        obj.insert(QStringLiteral("editMode"), on);
-        file.resize(0);
-        file.seek(0);
-        file.write(QJsonDocument(obj).toJson(QJsonDocument::Compact));
-        file.close();
-        if (on)
-            spawnWidget(item); // 进入编辑模式时重启，确保小组件可读取 placement.json
+    if (on) {
+        for (ItemData *item : m_model->data()) {
+            if (!widgetProcessCanReadPlacement(item->id))
+                spawnWidget(item);
+        }
+        createEditOverlays();
+        hideAni(); // 收起管理器，露出桌面编辑层（与 KDE 桌面编辑模式一致）
+    } else {
+        destroyEditOverlays();
+        if (!isVisible())
+            showAni();
     }
+}
 
-    if (on)
-        hideAni(); // 暂时收起管理栏位
+void MainWindow::createEditOverlays()
+{
+    destroyEditOverlays();
+
+    for (QScreen *screen : QGuiApplication::screens()) {
+        auto *overlay = new DesktopEditOverlay(screen);
+        connect(overlay, &DesktopEditOverlay::exitRequested, this, [this]() {
+            setEditMode(false);
+        });
+        overlay->setWidgets(editWidgetsForScreen(screen));
+        overlay->show();
+        m_editOverlays.append(overlay);
+    }
+}
+
+void MainWindow::destroyEditOverlays()
+{
+    const auto overlays = m_editOverlays;
+    m_editOverlays.clear();
+    for (DesktopEditOverlay *overlay : overlays) {
+        overlay->hide();
+        overlay->deleteLater();
+    }
+}
+
+QList<DesktopEditOverlay::WidgetInfo> MainWindow::editWidgetsForScreen(QScreen *screen) const
+{
+    QList<DesktopEditOverlay::WidgetInfo> result;
+    if (!screen)
+        return result;
+
+    QScreen *primary = QGuiApplication::primaryScreen();
+    const QRect primaryRect = primary ? primary->geometry() : screen->geometry();
+    const QRect screenRect = screen->geometry();
+
+    for (ItemData *item : m_model->data()) {
+        const int width = item->widgetWidth;
+        const int height = item->widgetHeight;
+        if (width <= 0 || height <= 0)
+            continue;
+
+        const QString placementFile =
+                QDir(item->path).absoluteFilePath(QStringLiteral("placement.json"));
+        QRect rect;
+        bool placed = false;
+        QFile file(placementFile);
+        if (file.open(QIODevice::ReadOnly)) {
+            const QJsonObject obj = QJsonDocument::fromJson(file.readAll()).object();
+            file.close();
+            if (obj.value(QStringLiteral("x")).isDouble()
+                    && obj.value(QStringLiteral("y")).isDouble()) {
+                rect = QRect(qRound(obj.value(QStringLiteral("x")).toDouble() - width / 2.0),
+                             qRound(obj.value(QStringLiteral("y")).toDouble() - height / 2.0),
+                             width, height);
+                placed = true;
+            }
+        }
+        if (!placed) {
+            // 与插件缺省位置一致：屏幕左下角（left 40 / bottom 96）
+            rect = QRect(primaryRect.x() + 40,
+                         primaryRect.y() + primaryRect.height() - 96 - height,
+                         width, height);
+        }
+        if (!rect.intersects(screenRect))
+            continue;
+
+        DesktopEditOverlay::WidgetInfo info;
+        info.id = item->id;
+        info.name = item->title();
+        info.placementFile = placementFile;
+        info.rect = rect;
+        result.append(info);
+    }
+    return result;
+}
+
+void MainWindow::refreshEditOverlay()
+{
+    if (!m_editMode)
+        return;
+    for (DesktopEditOverlay *overlay : m_editOverlays) {
+        if (QScreen *screen = overlay->targetScreen())
+            overlay->setWidgets(editWidgetsForScreen(screen));
+    }
 }
 
 void MainWindow::setFocusToItem(int row, bool focusCloseButton)
