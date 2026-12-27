@@ -54,16 +54,21 @@ IconButton 源码与交互，只把卡片内容换成**桌面插件条目**与�
 - **生命周期**：管理器启动时（登录自启动 `--hidden`）扫描实例目录，为每个实例补齐
   `dde-shell -p` 进程（带该实例的状态文件参数和 `QML_XHR_ALLOW_FILE_READ=1`）；
   只会清理属于受管插件、但缺少实例参数/读取权限/对应实例文件的残留进程，不会重启
-  仍有效的实例。没有实例的插件类型不会启动，所以 `dde-desktop-widget-demo` 的安装
-  脚本在检测到本管理器后不再写插件自启动，避免登录后出现双实例。
+  仍有效的实例。没有实例的插件类型不会启动。插件安装脚本不再写插件自启动，
+  **所有桌面插件实例只由本管理器创建/启动**。
+- **插件包要求**：第三方桌面插件的 `metadata.json` 不要使用
+  `Category: DDE`。dde-shell 的 `-C DDE` 服务会把该分类的 root 插件当作系统 applet
+  自动加载，绕过管理器生命周期（旧版 demo 因此出现不受管理的实例，并因缺少
+  `QML_XHR_ALLOW_FILE_READ` 反复刷 XMLHttpRequest 警告）。管理器扫描插件类型不
+  依赖 `Category`；demo 现使用 `DesktopWidget`。
 - **实例状态协议**：`~/.config/dde-plugin-manager/instances/<uuid>.json`，例如
   `{"id":"<uuid>","pluginId":"org.example.dtkwidget","x":1189,"y":216,"width":300,"height":128,"config":{}}`。
   `x`/`y` 是中心（逻辑像素），`width`/`height` 是管理器做命中检测用的尺寸，
   `config` 预留给按实例配置。管理器用 QSaveFile 原子更新 x/y 并保留其他字段。
   插件 QML 从 `Qt.application.arguments` 中取出 `dde-plugin-manager-instance=` 参数
-  （file URL）用 XMLHttpRequest 读取，每 30 ms 应用一次；未带该参数时（单独运行
-  demo）退回插件目录的旧 `placement.json`。读取需要
-  `QML_XHR_ALLOW_FILE_READ=1`，管理器/安装脚本已设置。
+  （file URL）用 XMLHttpRequest 读取，每 30 ms 应用一次；未带该参数时插件应保持
+  隐藏且不读文件（demo 已这样实现），避免被其他入口加载成不受管理的窗口。读取需要
+  `QML_XHR_ALLOW_FILE_READ=1`，管理器启动插件时会设置。
 - **旧数据迁移**：首次启动会把插件目录里的旧单实例 `placement.json` 迁移为一个实例
   状态文件，并把旧文件改名为 `placement.json.migrated`。
 - **D-Bus 管理接口**：`Toggle` / `Show` / `Hide`、`SetEditMode(bool)`、
@@ -112,7 +117,7 @@ libdde-shell-dev libgio-qt-dev extra-cmake-modules cmake pkg-config`。
   的 `width`/`height` 需要与之一致
 - 跨屏拖动暂不支持（管理器把实例限制在当前屏内）
 - 插件 QML 需要读取 `Qt.application.arguments` 中的
-  `dde-plugin-manager-instance=...` 参数才能参与多实例；旧版 demo 不兼容
+  `dde-plugin-manager-instance=...` 参数才显示；旧版 demo 不兼容，应升级
 - 未包含多语言翻译（沿用源项目 tr() 占位，未生成 qm）
 
 ## License
