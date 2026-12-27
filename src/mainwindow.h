@@ -175,6 +175,7 @@ private:
      * \~chinese \param focusCloseButton 是否将焦点设置到关闭按钮
      */
     void setFocusToItem(int row, bool focusCloseButton = false);
+    void placeWidgetAt(ItemData *item, const QPoint &pos);
 
 private:
     DBusDisplay *m_displayInter;
@@ -215,6 +216,7 @@ private:
     QMargins m_currentMargins;
     
     bool m_showTipsWidget = true;
+    QPointer<ItemData> m_draggingItem;
 };
 
 #endif // MAINWINDOW_H

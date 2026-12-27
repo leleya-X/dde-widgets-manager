@@ -28,6 +28,8 @@ public:
 
     // 插件元数据（替代剪切板的剪贴数据）
     QString id;
+    QString displayName;
+    QString widgetDescription;
     QString version;
     QString url;
     QString parentId;
@@ -39,7 +41,7 @@ public:
     bool enabled = true;
 
     // 兼容剪切板 ItemWidget / ItemDelegate / ListView 使用的接口
-    QString title() { return id; }
+    QString title() { return displayName.isEmpty() ? id : displayName; }
     QString subTitle();
     const QDateTime &time() { return m_createTime; }
     QString text() const { return description(); }

@@ -19,8 +19,6 @@ ItemWidget::ItemWidget(QPointer<ItemData> data, QWidget *parent)
     : DWidget(parent)
     , m_data(data)
     , m_nameLabel(new DLabel(this))
-    , m_timeLabel(new DLabel(this))
-    , m_switch(new DSwitchButton(this))
     , m_contentLabel(new DLabel(this))
     , m_statusLabel(new DLabel(this))
 {
@@ -37,17 +35,11 @@ void ItemWidget::initUI()
     titleLayout->setSpacing(0);
     titleLayout->setContentsMargins(10, 0, 10, 0);
     titleLayout->addWidget(m_nameLabel, 1);
-    titleLayout->addWidget(m_timeLabel);
-    titleLayout->addWidget(m_switch);
 
     titleWidget->setFixedHeight(ItemTitleHeight);
 
     m_nameLabel->setAlignment(Qt::AlignVCenter | Qt::AlignLeft);
     m_nameLabel->setElideMode(Qt::ElideMiddle);
-    m_timeLabel->setAlignment(Qt::AlignVCenter | Qt::AlignRight);
-
-    m_switch->setFixedSize(QSize(ItemTitleHeight, ItemTitleHeight) * 2 / 3);
-    m_switch->setCheckable(true);
 
     // 布局
     QVBoxLayout *mainLayout = new QVBoxLayout(this);
@@ -73,13 +65,10 @@ void ItemWidget::initUI()
     setFocusPolicy(Qt::StrongFocus);
     setMouseTracking(true);
     m_nameLabel->setMouseTracking(true);
-    m_timeLabel->setMouseTracking(true);
-    m_switch->setMouseTracking(true);
     m_contentLabel->setMouseTracking(true);
     m_statusLabel->setMouseTracking(true);
 
     DFontSizeManager::instance()->bind(m_nameLabel, DFontSizeManager::T4);
-    DFontSizeManager::instance()->bind(m_timeLabel, DFontSizeManager::T8);
     DFontSizeManager::instance()->bind(m_contentLabel, DFontSizeManager::T8);
     DFontSizeManager::instance()->bind(m_statusLabel, DFontSizeManager::T8);
 }
@@ -90,40 +79,12 @@ void ItemWidget::initData(QPointer<ItemData> data)
         return;
 
     m_nameLabel->setText(data->title());
-    m_timeLabel->setText(data->version.isEmpty() ? QString()
-                                                  : QStringLiteral("v") + data->version);
     m_contentLabel->setText(data->description());
-
-    const bool toggleVisible = !data->isRoot;
-    m_switch->setVisible(toggleVisible);
-    m_switch->setEnabled(toggleVisible);
-    m_switch->setChecked(data->enabled);
     updateStatus();
 }
 
 void ItemWidget::initConnect()
 {
-    connect(m_switch, &QAbstractButton::toggled, this, &ItemWidget::onSwitchToggled);
-    if (m_data) {
-        connect(m_data, &ItemData::enabledChanged, this, &ItemWidget::onEnabledChanged);
-    }
-}
-
-void ItemWidget::onSwitchToggled(bool checked)
-{
-    if (m_data) {
-        m_data->setEnabled(checked);
-    }
-    updateStatus();
-}
-
-void ItemWidget::onEnabledChanged(bool enabled)
-{
-    {
-        QSignalBlocker blocker(m_switch);
-        m_switch->setChecked(enabled);
-    }
-    updateStatus();
 }
 
 void ItemWidget::updateStatus()

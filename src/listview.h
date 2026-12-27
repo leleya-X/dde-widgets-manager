@@ -7,6 +7,8 @@
 #include <QListView>
 #include <QPointer>
 
+class ItemData;
+
 /*!
  * \~chinese \class ListView
  * \~chinese \brief 继承于QListView,将剪切块以列表的形式展示出来
@@ -41,6 +43,7 @@ public:
 
 Q_SIGNALS:
     void extract(const QModelIndex &index);
+    void dragStarted(ItemData *item);
 
 protected:
     virtual void mousePressEvent(QMouseEvent *event) override;
@@ -55,6 +58,9 @@ private:
 private:
     bool m_mousePressed;
     QPointer<QMimeData> m_mimeData;
+    QPointer<ItemData> m_dragCandidate;
+    QPoint m_pressPos;
+    bool m_dragging = false;
 };
 
 #endif // LISTVIEW_H

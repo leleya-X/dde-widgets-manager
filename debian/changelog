@@ -1,3 +1,13 @@
+dde-plugin-manager (1.0.3) unstable; urgency=medium
+
+  * Cards now represent desktop widgets (widget Name/Description from plugin
+    metadata), not plugin metadata rows.
+  * Drag a card out of the panel: on global mouse release the manager writes
+    placement.json (x/y) into the widget plugin directory and restarts that
+    widget's dde-shell process, which positions itself at the drop point.
+
+ -- Deepin Plugin Research Contributors <lux1122@localhost>  Sun, 27 Dec 2026 14:25:00 +0800
+
 dde-plugin-manager (1.0.2) unstable; urgency=medium
 
   * Reimplement as a fork of dde-clipboard (C++/DTK Widgets) instead of a

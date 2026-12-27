@@ -6,7 +6,6 @@
 #define ITEMBASEWIDGET_H
 #include <DWidget>
 #include <DLabel>
-#include <DSwitchButton>
 
 #include <QDateTime>
 #include <QPointer>
@@ -49,10 +48,6 @@ Q_SIGNALS:
 public Q_SLOTS:
     void onHoverStateChanged(bool hover);
 
-private Q_SLOTS:
-    void onSwitchToggled(bool checked);
-    void onEnabledChanged(bool enabled);
-
 private:
     void initUI();
     void initData(QPointer<ItemData> data);
@@ -69,10 +64,8 @@ private:
 private:
     QPointer<ItemData> m_data;
 
-    // title（对照剪切板：名称 + 时间 + 关闭按钮，这里为名称 + 版本 + 开关）
+    // title（对应剪切板标题区：小组件名称）
     DLabel *m_nameLabel = nullptr;
-    DLabel *m_timeLabel = nullptr;
-    DSwitchButton *m_switch = nullptr;
 
     // content / status
     DLabel *m_contentLabel = nullptr;

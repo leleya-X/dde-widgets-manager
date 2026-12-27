@@ -9,6 +9,7 @@
 #include "pluginmodel.h"
 
 #include <QEvent>
+#include <QApplication>
 #include <QKeyEvent>
 #include <QDebug>
 #include <QTimer>
@@ -78,21 +79,13 @@ void ListView::mouseMoveEvent(QMouseEvent *event)
         setCurrentIndex(index);
     }
 
-    // 如果是触摸屏，当鼠标拖动到剪切板外部的时候才认为是拖拽行为，否则认为是滑动剪切板列表。
-    if (((event->source() == Qt::MouseEventSynthesizedByQt && !geometry().contains(event->pos()))
-         || event->source() != Qt::MouseEventSynthesizedByQt) && m_mousePressed) {
-        m_mousePressed = false;
-        if (m_mimeData) {
-            QDrag *drag = new QDrag(this);
-            drag->setMimeData(m_mimeData);
-            // QDrag owns and deletes the data, so clearing this pointer does not leak it.
-            // Detach now: on X11 the drag may outlive exec().
-            m_mimeData = nullptr;
-            drag->exec(Qt::CopyAction);
-        }
+    if (m_dragCandidate && (event->buttons() & Qt::LeftButton) && !m_dragging
+        && (event->pos() - m_pressPos).manhattanLength() > QApplication::startDragDistance()) {
+        m_dragging = true;
+        Q_EMIT dragStarted(m_dragCandidate);
     }
 
-    return QListView::mouseMoveEvent(event);
+    QListView::mouseMoveEvent(event);
 }
 
 void ListView::showEvent(QShowEvent *event)
@@ -174,6 +167,16 @@ bool ListView::CreateAnimation(int idx)
 void ListView::mousePressEvent(QMouseEvent *event)
 {
     QListView::mousePressEvent(event);
+
+    if (event->button() == Qt::LeftButton) {
+        const QModelIndex idx = indexAt(event->pos());
+        if (idx.isValid()) {
+            QPointer<ItemData> data = idx.data().value<QPointer<ItemData>>();
+            m_dragCandidate = data;
+            m_pressPos = event->pos();
+            m_dragging = false;
+        }
+    }
 }
 
 void ListView::mouseReleaseEvent(QMouseEvent *event)
@@ -191,10 +194,8 @@ void ListView::mouseDoubleClickEvent(QMouseEvent *event)
 void ListView::resetReadyDragState()
 {
     m_mousePressed = false;
-    if (m_mimeData) {
-        m_mimeData->deleteLater();
-        m_mimeData = nullptr;
-    }
+    m_dragging = false;
+    m_dragCandidate.clear();
 }
 
 void ListView::changeEvent(QEvent *event)

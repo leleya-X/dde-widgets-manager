@@ -26,9 +26,11 @@ IconButton 源码与交互，只把卡片内容换成**桌面插件条目**与�
   `/usr/share/dde-shell`、linglong 目录
 - **过滤掉 `org.deepin.ds.*` / `org.deepin.dde.*` 系统 applet**，只列出第三方桌面插件
   （例如 `dde-desktop-widget-demo` 的 `org.example.dtkwidget`）
-- 开关通过 `Dtk::Core::DConfig` 写入 `appid=org.deepin.dde.shell`、
-  `resource=org.deepin.dde.shell`、`subpath=/<pluginId>`、`key=enable`
-  （C++ 显式传 appid，不依赖启动环境 `DSG_APP_ID`）
+- 卡片展示的是**可放置到桌面的小组件**（读取插件 metadata 的 `Name` / `Description`），
+  不是插件 ID/版本/路径等描述
+- **拖拽放置**：按住卡片拖出面板，松开鼠标时在落点位置放置该小组件——管理器把落点
+  写入插件目录的 `placement.json`，并重启该小组件的 `dde-shell -p <id>` 进程，
+  小组件 QML 读取 `placement.json` 后用 `DLayerShellWindow` 定位到桌面落点
 
 ## 界面与行为
 
@@ -68,7 +70,6 @@ libdde-shell-dev libgio-qt-dev extra-cmake-modules cmake pkg-config`。
 ## 已知限制
 
 - 仅管理第三方桌面插件，不列出也不修改系统 applet
-- 开关写入 DConfig `enable`；dde-shell 对根面板插件的启用判断以它自身加载逻辑为准
 - 未包含多语言翻译（沿用源项目 tr() 占位，未生成 qm）
 
 ## License

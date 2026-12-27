@@ -117,6 +117,8 @@ void PluginModel::reload()
             item->parentId = plugin.value(QStringLiteral("Parent")).toString();
             item->containmentType = plugin.value(QStringLiteral("ContainmentType")).toString();
             item->category = plugin.value(QStringLiteral("Category")).toString();
+            item->displayName = plugin.value(QStringLiteral("Name")).toString();
+            item->widgetDescription = plugin.value(QStringLiteral("Description")).toString();
             item->path = root.absoluteFilePath(sub);
             item->source = dir.startsWith(QDir::homePath()) ? QStringLiteral("user") : QStringLiteral("system");
             item->isRoot = (item->containmentType == QLatin1String("Panel") && item->parentId.isEmpty());

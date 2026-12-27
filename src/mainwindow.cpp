@@ -14,6 +14,13 @@
 #include <QScreen>
 #include <QPropertyAnimation>
 #include <QSequentialAnimationGroup>
+#include <QProcess>
+#include <QProcessEnvironment>
+#include <QFile>
+#include <QFileInfo>
+#include <QDir>
+#include <QJsonDocument>
+#include <QJsonObject>
 
 #include <DFontSizeManager>
 #include <DGuiApplicationHelper>
@@ -301,6 +308,11 @@ void MainWindow::registerMonitor()
     m_regionMonitor->registerRegion(QRegion(QRect()));
     connect(m_regionMonitor, &DRegionMonitor::buttonRelease, this, [ = ](const QPoint &p, const int flag) {
         Q_UNUSED(flag);
+        if (m_draggingItem) {
+            placeWidgetAt(m_draggingItem, p);
+            m_draggingItem.clear();
+            return;
+        }
         if (!geometry().contains(p))
             if (!isHidden()) {
                 hideAni();
@@ -497,6 +509,11 @@ void MainWindow::initConnect()
 
     connect(m_itemDelegate, &ItemDelegate::hideWindow, this, [ = ] {
         hideAni();
+    });
+
+    // 从卡片开始拖拽：记录待放置的小组件，由全局鼠标释放事件决定落点
+    connect(m_listview, &ListView::dragStarted, this, [this](ItemData *item) {
+        m_draggingItem = item;
     });
 
     connect(m_itemDelegate, &ItemDelegate::focusEscapeRequested, this, [this](bool forward) {
@@ -729,6 +746,42 @@ bool MainWindow::event(QEvent *event)
     }
 
     return DBlurEffectWidget::event(event);
+}
+
+void MainWindow::placeWidgetAt(ItemData *item, const QPoint &pos)
+{
+    if (!item)
+        return;
+
+    QDir dir(item->path);
+    if (!dir.exists() || !QFileInfo(item->path).isWritable()) {
+        qWarning() << "widget plugin directory is not writable:" << item->path;
+        return;
+    }
+
+    // 把落点写入插件目录的 placement.json，由小组件 QML 读取后定位
+    QFile file(dir.absoluteFilePath(QStringLiteral("placement.json")));
+    if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        QJsonObject obj;
+        obj.insert(QStringLiteral("x"), pos.x());
+        obj.insert(QStringLiteral("y"), pos.y());
+        file.write(QJsonDocument(obj).toJson(QJsonDocument::Compact));
+        file.close();
+    }
+
+    // 重启该小组件的 dde-shell 进程，使其重新读取落点
+    QProcess::execute(QStringLiteral("pkill"),
+                      QStringList{QStringLiteral("-f"), QStringLiteral("dde-shell -p ") + item->id});
+    QProcess proc;
+    proc.setProgram(QStringLiteral("/usr/bin/dde-shell"));
+    proc.setArguments(QStringList{QStringLiteral("-p"), item->id});
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("QML_XHR_ALLOW_FILE_READ"), QStringLiteral("1"));
+    env.insert(QStringLiteral("DSG_APP_ID"), QStringLiteral("org.deepin.dde.shell"));
+    proc.setProcessEnvironment(env);
+    proc.startDetached();
+
+    hideAni();
 }
 
 void MainWindow::setFocusToItem(int row, bool focusCloseButton)

@@ -62,22 +62,10 @@ QString ItemData::subTitle()
 
 QString ItemData::description() const
 {
-    QStringList lines;
-    lines << (parentId.isEmpty() ? QStringLiteral("根面板 (Panel)")
-                                 : QStringLiteral("父级: ") + parentId);
-    lines << QStringLiteral("版本 %1 · %2")
-                 .arg(version.isEmpty() ? QStringLiteral("-") : version)
-                 .arg(category.isEmpty() ? QStringLiteral("dde-shell") : category);
-    if (!path.isEmpty())
-        lines << path;
-    return lines.join(QLatin1Char('\n'));
+    return widgetDescription.isEmpty() ? QStringLiteral("桌面小组件") : widgetDescription;
 }
 
 QString ItemData::statusText() const
 {
-    QStringList parts;
-    parts << (isRoot ? QStringLiteral("根面板") : QStringLiteral("Applet"));
-    parts << (source == QLatin1String("user") ? QStringLiteral("用户") : QStringLiteral("系统"));
-    parts << (enabled ? QStringLiteral("已启用") : QStringLiteral("已禁用"));
-    return parts.join(QStringLiteral(" · "));
+    return QStringLiteral("拖动到桌面放置");
 }
