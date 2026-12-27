@@ -948,6 +948,8 @@ void MainWindow::installNewPlugin()
                 m_trickTimer->stop();
             showAni();
         }
+        // 新插件文件选择器/提示框关闭后，把键盘焦点还给管理器主界面
+        activateWindow();
     });
 
     QString startDir = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
