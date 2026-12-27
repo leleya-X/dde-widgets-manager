@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
 Name=DDE Plugin Manager
-Exec=/usr/libexec/dde-plugin-manager/start-manager.sh
+Exec=/usr/bin/dde-plugin-manager --hidden
 OnlyShowIn=DDE;
 X-GNOME-Autostart-enabled=true

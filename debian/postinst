@@ -1,9 +1,0 @@
-#!/bin/sh
-set -e
-if [ "$1" = "configure" ]; then
-    if command -v python3 >/dev/null 2>&1; then
-        python3 /usr/libexec/dde-plugin-manager/scan_applets.py \
-            --output /usr/share/dde-shell/org.example.pluginmanager/applets.json >/dev/null 2>&1 || true
-    fi
-fi
-exit 0

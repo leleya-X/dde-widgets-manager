@@ -1,6 +1,0 @@
-#!/bin/sh
-set -e
-# 重新扫描 dde-shell 插件并刷新清单（需写 /usr/share 权限）
-SCRIPT=/usr/libexec/dde-plugin-manager/scan_applets.py
-OUT=/usr/share/dde-shell/org.example.pluginmanager/applets.json
-exec python3 "$SCRIPT" --output "$OUT" "$@"

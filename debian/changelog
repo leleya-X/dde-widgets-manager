@@ -1,3 +1,16 @@
+dde-plugin-manager (1.0.2) unstable; urgency=medium
+
+  * Reimplement as a fork of dde-clipboard (C++/DTK Widgets) instead of a
+    hand-written QML panel: reuse MainWindow, ListView, ItemDelegate,
+    ItemWidget, TipsWidget and IconButton source, only replacing the card
+    content with dde-shell plugin entries and an enable switch.
+  * DConfig is created in C++ with explicit appid org.deepin.dde.shell, so
+    switches work regardless of launcher environment (DSG_APP_ID).
+  * Launcher: first instance shows the right-side panel; subsequent launches
+    call org.deepin.dde.PluginManager1.Show over D-Bus; --hidden for autostart.
+
+ -- Deepin Plugin Research Contributors <lux1122@localhost>  Sun, 27 Dec 2026 14:15:00 +0800
+
 dde-plugin-manager (1.0.1) unstable; urgency=medium
 
   * Fix: force DSG_APP_ID=org.deepin.dde.shell in the launcher so DConfig

@@ -1,28 +1,22 @@
 #!/usr/bin/make -f
-# 无 debhelper 依赖的极简 rules：QML-only 插件无需编译
+# 基于 CMake 的最小 deb 构建规则（不依赖 debhelper）
 PKG := dde-plugin-manager
 VERSION := $(shell dpkg-parsechangelog -S Version)
-ARCH := all
+ARCH := $(shell dpkg-architecture -qDEB_HOST_ARCH)
 PKGDIR := debian/$(PKG)
 
 build:
-	@echo "QML-only plugin: nothing to compile"
+	cmake -S . -B build/deb -DCMAKE_BUILD_TYPE=Release
+	cmake --build build/deb -j$$(nproc)
 
 install: build
 	rm -rf $(PKGDIR)
-	install -d $(PKGDIR)/usr/share/dde-shell
-	cp -r org.example.pluginmanager $(PKGDIR)/usr/share/dde-shell/
-	rm -f $(PKGDIR)/usr/share/dde-shell/org.example.pluginmanager/applets.json
-	chmod -R u=rwX,go=rX $(PKGDIR)/usr/share/dde-shell/org.example.pluginmanager
-	install -d $(PKGDIR)/usr/libexec/dde-plugin-manager
-	install -m 755 scripts/scan_applets.py $(PKGDIR)/usr/libexec/dde-plugin-manager/scan_applets.py
-	install -m 755 scripts/start-manager.sh $(PKGDIR)/usr/libexec/dde-plugin-manager/start-manager.sh
 	install -d $(PKGDIR)/usr/bin
-	install -m 755 debian/dde-plugin-manager-scan $(PKGDIR)/usr/bin/dde-plugin-manager-scan
+	install -m 755 build/deb/dde-plugin-manager $(PKGDIR)/usr/bin/dde-plugin-manager
 	install -d $(PKGDIR)/usr/share/applications
 	install -m 644 debian/dde-plugin-manager.desktop $(PKGDIR)/usr/share/applications/dde-plugin-manager.desktop
 	install -d $(PKGDIR)/etc/xdg/autostart
-	install -m 644 debian/org.example.pluginmanager-autostart.desktop $(PKGDIR)/etc/xdg/autostart/org.example.pluginmanager.desktop
+	install -m 644 debian/org.example.pluginmanager-autostart.desktop $(PKGDIR)/etc/xdg/autostart/dde-plugin-manager-autostart.desktop
 	install -d $(PKGDIR)/usr/share/doc/$(PKG)
 	install -m 644 README.md $(PKGDIR)/usr/share/doc/$(PKG)/README.md
 	install -m 644 debian/copyright $(PKGDIR)/usr/share/doc/$(PKG)/copyright
@@ -30,13 +24,11 @@ install: build
 	chmod 644 $(PKGDIR)/usr/share/doc/$(PKG)/changelog.Debian.gz
 	install -d $(PKGDIR)/DEBIAN
 	dpkg-gencontrol -p$(PKG) -P$(PKGDIR) -v$(VERSION)
-	install -m 755 debian/postinst $(PKGDIR)/DEBIAN/postinst
-	install -m 755 debian/postrm $(PKGDIR)/DEBIAN/postrm
 
 binary: install
 	dpkg-deb --root-owner-group -b $(PKGDIR) ../$(PKG)_$(VERSION)_$(ARCH).deb
 
 clean:
-	rm -rf $(PKGDIR)
+	rm -rf $(PKGDIR) build/deb build/dev
 
 .PHONY: build install binary clean

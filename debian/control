@@ -2,17 +2,17 @@ Source: dde-plugin-manager
 Section: utils
 Priority: optional
 Maintainer: Deepin Plugin Research Contributors <lux1122@localhost>
-Build-Depends: dpkg-dev, python3
+Build-Depends: cmake, extra-cmake-modules, libdde-shell-dev, libdtk6core-bin, libdtk6core-dev, libdtk6gui-dev, libdtk6widget-dev, libgio-qt-dev, pkg-config, qt6-base-dev, qt6-base-private-dev, qt6-declarative-dev, qt6-tools-dev, qt6-tools-dev-tools, qt6-wayland-dev, qt6-wayland-private-dev, dpkg-dev
 Rules-Requires-Root: no
 Standards-Version: 4.6.2
 
 Package: dde-plugin-manager
-Architecture: all
-Depends: dde-shell (>= 6.0), python3
+Architecture: any
+Depends: libdde-shell (>= 6.0), libdtk6widget, libdtk6gui, libdtk6core, libqt6widgets6, libqt6gui6, libqt6core6, libqt6dbus6, libqt6waylandclient6
 Description: DDE plugin manager for dde-shell applets
- A QML-only dde-shell panel plugin that lists installed dde-shell applets
- and toggles their enabled state through DConfig (appid/resource
- org.deepin.dde.shell, subpath /<pluginId>, key enable).
- The launcher forces DSG_APP_ID=org.deepin.dde.shell so DConfig reads and
- writes always target the dde-shell applet config namespace.
- Built with DTK controls, HIG and deepin Xingyun design tokens.
+ A C++/DTK Widgets application forked from dde-clipboard: the original
+ clipboard front-end (MainWindow, ListView, ItemDelegate, ItemWidget,
+ TipsWidget, IconButton) is reused with only the card content replaced by
+ dde-shell plugin entries and an enable switch.
+ Applet enable state is read and written through DConfig with explicit appid
+ org.deepin.dde.shell, subpath /<pluginId>, key enable.
