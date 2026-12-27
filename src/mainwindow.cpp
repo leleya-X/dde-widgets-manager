@@ -8,6 +8,7 @@
 #include "constants.h"
 #include "widgetinstance.h"
 #include "desktopedittoolbar.h"
+#include "plugininstaller.h"
 
 #include <QLabel>
 #include <QPushButton>
@@ -27,6 +28,10 @@
 #include <QJsonObject>
 #include <QHash>
 #include <QSet>
+#include <QFileDialog>
+#include <QMessageBox>
+#include <QScopeGuard>
+#include <QStandardPaths>
 
 #include <csignal>
 #include <unistd.h>
@@ -413,8 +418,8 @@ void MainWindow::registerMonitor()
             placeWidgetAt(item, p);
             return;
         }
-        if (cardDragGuardActive()) {
-            // 卡片拖放结束时同一次鼠标释放/失焦不要再次把刚展开的栏位收起
+        if (cardDragGuardActive() || m_dialogActive) {
+            // 卡片拖放结束的释放事件，以及文件对话框期间的点击，不要自动收起栏位
             return;
         }
         if (!geometry().contains(p))
@@ -458,22 +463,23 @@ void MainWindow::initUI()
     connect(m_editButton, &IconButton::clicked, this, [this]() { setEditMode(!m_editMode); });
     m_editButton->setObjectName("EditButton");
 
-    m_clearButton = new IconButton(tr("刷新"), this);
-    connect(m_clearButton, &IconButton::clicked, m_model, &PluginModel::reload);
-    m_clearButton->setObjectName("ClearButton");
+    m_newPluginButton = new IconButton(tr("新插件"), this);
+    connect(m_newPluginButton, &IconButton::clicked, this, &MainWindow::installNewPlugin);
+    m_newPluginButton->setObjectName("NewPluginButton");
+    m_newPluginButton->setToolTip(tr("安装标准插件包"));
 
     titleLayout->addWidget(titleLabel);
     titleLayout->addStretch();
-    titleLayout->addWidget(m_clearButton);
+    titleLayout->addWidget(m_newPluginButton);
     titleLayout->addWidget(m_editButton);
-    for (IconButton *btn : {m_clearButton, m_editButton}) {
+    for (IconButton *btn : {m_newPluginButton, m_editButton}) {
         btn->setFixedHeight(36);
         btn->setBackOpacity(200);
         btn->setRadius(8);
         btn->setFocusPolicy(Qt::StrongFocus);
         btn->setVisible(false);
     }
-    m_clearButton->installEventFilter(this);
+    m_newPluginButton->installEventFilter(this);
     titleWidget->setFixedSize(WindowWidth, WindowTitleHeight);
 
     // Tips widget shows when data is copied, supports closing
@@ -523,7 +529,7 @@ void MainWindow::initUI()
     bool hasInitialData = m_model->data().size() != 0;
     m_placeholderWidget->setVisible(!hasInitialData);
     m_listview->setVisible(hasInitialData);
-    m_clearButton->setVisible(hasInitialData);
+    m_newPluginButton->setVisible(true);
     m_editButton->setVisible(hasInitialData);
 
     mainLayout->addWidget(titleWidget);
@@ -612,7 +618,7 @@ void MainWindow::initConnect()
 
     connect(m_model, &PluginModel::dataChanged, this, [ = ] {
         bool hasData = m_model->data().size() != 0;
-        m_clearButton->setVisible(hasData);
+        m_newPluginButton->setVisible(true);
         m_editButton->setVisible(hasData);
         m_listview->setVisible(hasData);
         m_placeholderWidget->setVisible(!hasData);
@@ -663,20 +669,20 @@ void MainWindow::initConnect()
         int rowCount = m_model->data().size();
 
         if (forward) {
-            // Tab: 尝试跳到下一个 item，如果是最后一个则跳到清除按钮
+            // Tab: 尝试跳到下一个 item，如果是最后一个则跳到新插件按钮
             int nextRow = currentIdx.isValid() ? currentIdx.row() + 1 : 0;
             if (nextRow < rowCount) {
                 setFocusToItem(nextRow);
             } else {
-                m_clearButton->setFocus();
+                m_newPluginButton->setFocus();
             }
         } else {
-            // Backtab: 尝试跳到上一个 item 的关闭按钮，如果是第一个则跳到清除按钮
+            // Backtab: 尝试跳到上一个 item 的关闭按钮，如果是第一个则跳到新插件按钮
             int prevRow = currentIdx.isValid() ? currentIdx.row() - 1 : rowCount - 1;
             if (prevRow >= 0) {
                 setFocusToItem(prevRow, true);
             } else {
-                m_clearButton->setFocus();
+                m_newPluginButton->setFocus();
             }
         }
     });
@@ -884,7 +890,7 @@ QScreen *MainWindow::screenForDockCenter(const QRect &dockRectInDevicePixels) co
 bool MainWindow::event(QEvent *event)
 {
     if (event->type() == QEvent::WindowDeactivate) {
-        if (!cardDragGuardActive())
+        if (!cardDragGuardActive() && !m_dialogActive)
             hideAni();
     }
 
@@ -923,6 +929,90 @@ bool MainWindow::cardDragGuardActive() const
     return m_cardDragActive
             || (m_lastCardDragFinished.isValid()
                 && m_lastCardDragFinished.elapsed() < CardDragReleaseGuardMs);
+}
+
+void MainWindow::installNewPlugin()
+{
+    if (m_dialogActive)
+        return;
+
+    m_dialogActive = true;
+    auto cleanup = qScopeGuard([this]() {
+        m_dialogActive = false;
+        if (!isVisible()) {
+            if (m_trickTimer->isActive())
+                m_trickTimer->stop();
+            showAni();
+        }
+    });
+
+    QString startDir = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
+    if (startDir.isEmpty() || !QDir(startDir).exists())
+        startDir = QDir::homePath();
+
+    const QString selected = QFileDialog::getOpenFileName(
+                this,
+                tr("安装新插件"),
+                startDir,
+                tr("标准插件包 (*.tar.gz *.tgz *.tar *.tar.xz *.tar.bz2 *.zip);;"
+                   "已解包的插件 (*.json *.qml);;所有文件 (*)"));
+    if (selected.isEmpty())
+        return;
+
+    PluginPackage package;
+    std::shared_ptr<QTemporaryDir> tempDir;
+    QString error;
+    if (!PluginInstaller::inspect(selected, &package, &tempDir, &error)) {
+        QMessageBox::warning(this, tr("安装插件失败"),
+                             error.isEmpty() ? tr("无法读取所选插件包") : error);
+        return;
+    }
+
+    const QString target = PluginInstaller::targetDir(package.id);
+    const bool targetExists = QFileInfo::exists(target);
+    if (targetExists) {
+        const QString sourceCanonical = QFileInfo(package.sourceDir).canonicalFilePath();
+        const QString targetCanonical = QFileInfo(target).canonicalFilePath();
+        if (sourceCanonical != targetCanonical) {
+            const auto answer = QMessageBox::question(
+                        this,
+                        tr("覆盖已安装插件"),
+                        tr("已存在同 ID 的插件“%1”，是否覆盖？").arg(package.id),
+                        QMessageBox::Yes | QMessageBox::No,
+                        QMessageBox::No);
+            if (answer != QMessageBox::Yes)
+                return;
+        }
+    }
+
+    if (!PluginInstaller::install(package, targetExists, &error)) {
+        QMessageBox::warning(this, tr("安装插件失败"), error);
+        return;
+    }
+
+    bool hasInstances = false;
+    for (const WidgetInstance &instance : WidgetInstances::loadAll()) {
+        if (instance.pluginId == package.id) {
+            hasInstances = true;
+            break;
+        }
+    }
+
+    // 更新已安装插件时，让该插件正在运行的实例用新 QML 重新加载
+    if (hasInstances) {
+        for (const ShellProcessInfo &info : scanDdeShellProcesses()) {
+            if (info.pluginId == package.id)
+                terminateProcess(info.pid);
+        }
+    }
+
+    m_model->reload();
+    if (hasInstances) {
+        QTimer::singleShot(500, this, [this]() {
+            syncInstanceProcesses();
+        });
+    }
+    qInfo() << "installed plugin" << package.id << package.version << "from" << selected;
 }
 
 ItemData *MainWindow::itemForPlugin(const QString &pluginId) const
@@ -1191,16 +1281,16 @@ void MainWindow::setFocusToItem(int row, bool focusCloseButton)
 
 bool MainWindow::eventFilter(QObject *watched, QEvent *event)
 {
-    if (watched == m_clearButton && event->type() == QEvent::KeyPress) {
+    if (watched == m_newPluginButton && event->type() == QEvent::KeyPress) {
         QKeyEvent *keyEvent = static_cast<QKeyEvent *>(event);
         if (keyEvent->key() == Qt::Key_Tab) {
-            // 从清除按钮按 Tab，跳到第一个 item
+            // 从新插件按钮按 Tab，跳到第一个 item
             if (m_model->data().size() > 0) {
                 setFocusToItem(0);
                 return true;
             }
         } else if (keyEvent->key() == Qt::Key_Backtab) {
-            // 从清除按钮按 Backtab，跳到最后一个 item 的关闭按钮
+            // 从新插件按钮按 Backtab，跳到最后一个 item 的关闭按钮
             int lastRow = m_model->data().size() - 1;
             if (lastRow >= 0) {
                 setFocusToItem(lastRow, true);

@@ -11,7 +11,7 @@ deepin-community/dde-clipboard）源码后做最小改动：
 - 卡片：`ItemWidget::initUI()/paintEvent()` 的圆角 8、标题区 36、状态栏 30、
   内容区左右边距 21、Base alpha 80/200
 - 提示条：`TipsWidget` 280×30 圆角 6、Base alpha 60
-- 按钮：`IconButton` 文字按钮（刷新 / 提示条关闭）
+- 按钮：`IconButton` 文字按钮（新插件 / 编辑模式 / 提示条关闭）
 
 改动点：
 1. `PluginModel` 替换 `ClipboardModel`：扫描 dde-shell 包目录并过滤 `org.deepin.ds.*`、
@@ -20,7 +20,8 @@ deepin-community/dde-clipboard）源码后做最小改动：
    `org.deepin.dde.shell / org.deepin.dde.shell / /<pluginId> / enable`
 3. `ItemWidget` 右侧关闭按钮位置改为 `DSwitchButton`，内容区显示父级/版本/分类/路径，
    状态栏显示 类型 · 来源 · 启用状态
-4. `MainWindow` 标题改为“插件管理器”，清除按钮改为“刷新”（调用 `PluginModel::reload()`），
-   提示条文案改为插件提示，标题栏在非空时显示按钮
+4. `MainWindow` 标题改为“插件管理器”，原清除按钮改为“新插件”（文件选择器安装标准
+   插件包；不再提供单独刷新按钮），提示条文案改为插件提示，标题栏“编辑模式”在
+   非空时显示
 5. `main.cpp`：应用名 `dde-plugin-manager`；首个实例显示面板，后续启动通过 D-Bus
    `org.deepin.dde.PluginManager1.Show` 弹出；`--hidden` 供自启动使用

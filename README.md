@@ -10,7 +10,7 @@ IconButton 源码与交互，只把卡片内容换成**桌面插件条目**与�
 
 | 文件 | 复用方式 |
 |---|---|
-| `src/mainwindow.cpp/.h` | 原样复用：右侧全高毛玻璃面板、标题栏、提示条、列表、D-Bus Toggle/Show/Hide、失活隐藏、DRegionMonitor 点窗外隐藏、层壳定位；仅改标题/按钮文案、按钮行为（刷新）、模型类型 |
+| `src/mainwindow.cpp/.h` | 原样复用：右侧全高毛玻璃面板、标题栏、提示条、列表、D-Bus Toggle/Show/Hide、失活隐藏、DRegionMonitor 点窗外隐藏、层壳定位；仅改标题/按钮文案、按钮行为（新插件安装）、模型类型 |
 | `src/listview.cpp/.h` | 复用：滚动/键盘切换/显示动画；去掉剪贴板拖拽 MIME 逻辑 |
 | `src/itemdelegate.cpp/.h` | 基本原样复用：`ItemWidget` 创建、尺寸 280×200+10、Tab 焦点切换 |
 | `src/itemwidget.cpp/.h` | 复用其 initUI 布局与 paintEvent 绘制（圆角 8、Base alpha 80/200、标题区 alpha 80）；数据绑定改为插件信息，右侧关闭按钮改为 `DSwitchButton` |
@@ -41,7 +41,7 @@ IconButton 源码与交互，只把卡片内容换成**桌面插件条目**与�
   应用窗口）；顶部出现“拖动桌面小组件调整位置”工具条。直接按住组件拖动：
   管理器接管输入并实时把新位置写入该实例的
   状态文件，小组件只负责读取并应用位置，**不重启小组件、也不在小组件里写任何
-  编辑/拖动代码**。每个实例始终显示名字标签和右上角红底移除按钮（×），可直接
+  编辑/拖动代码**。每个实例始终显示名字标签和右上角默认移除按钮（×），可直接
   删除该实例（等价于 KDE 编辑模式下移除组件）。编辑层不绘制组件外框/蓝边。
   点击“完成”或按 Esc 退出并回到管理器面板。
   编辑层 UI 使用 DTK 原生控件：顶部“完成”工具条是独立的顶层
@@ -50,7 +50,7 @@ IconButton 源码与交互，只把卡片内容换成**桌面插件条目**与�
   不模糊。工具条文字是 `DLabel`，“完成”按钮使用与右侧管理器标题栏按钮同款的
   `IconButton`（backOpacity 200、控件默认圆角）；工具条/标签/按钮都不写死宽高，
   由布局、字体度量和控件 sizeHint 自适应。实例名标签是常驻 `DLabel`，
-  移除按钮是常驻 `DIconButton` 的圆形红底关闭按钮。命中检测尺寸取自插件
+  移除按钮是常驻的默认 `DIconButton` 关闭按钮。命中检测尺寸取自插件
   `metadata.json` 的 `Plugin.Width` / `Plugin.Height`
   （缺省 300×128）。
 - **生命周期**：管理器启动时（登录自启动 `--hidden`）扫描实例目录，为每个实例补齐
@@ -63,6 +63,12 @@ IconButton 源码与交互，只把卡片内容换成**桌面插件条目**与�
   自动加载，绕过管理器生命周期（旧版 demo 因此出现不受管理的实例，并因缺少
   `QML_XHR_ALLOW_FILE_READ` 反复刷 XMLHttpRequest 警告）。管理器扫描插件类型不
   依赖 `Category`；demo 现使用 `DesktopWidget`。
+- **安装新插件**：标题栏的“新插件”按钮打开文件选择器，支持标准插件包
+  （`.tar.gz` / `.tgz` / `.tar` / `.zip`）以及已解包插件的 `metadata.json` /
+  `main.qml`。校验 metadata（必填字段、`Plugin.Id`、`Url` 入口、根级 `Panel`、
+  非 `DDE` 分类）通过后安装到 `~/.local/share/dde-shell/<Plugin.Id>/`，不写插件
+  自启动，并立即刷新插件列表。同 ID 插件已存在时先确认覆盖；覆盖后该插件正在
+  运行的实例会用新 QML 重新拉起。没有插件时“新插件”按钮仍然显示。
 - **实例状态协议**：`~/.config/dde-plugin-manager/instances/<uuid>.json`，例如
   `{"id":"<uuid>","pluginId":"org.example.dtkwidget","x":1189,"y":216,"width":300,"height":128,"config":{}}`。
   `x`/`y` 是中心（逻辑像素），`width`/`height` 是管理器做命中检测用的尺寸，
@@ -80,7 +86,8 @@ IconButton 源码与交互，只把卡片内容换成**桌面插件条目**与�
 ## 界面与行为
 
 - 右侧贴边全高面板：宽 300，Top/Right/Bottom 锚定，LayerOverlay，边距 10（与剪切板一致）
-- 标题栏高 56，标题 T3，右侧“刷新”按钮（36 高、圆角 8、backOpacity 200）
+- 标题栏高 56，标题 T3，右侧“新插件”和“编辑模式”按钮（36 高、圆角 8、backOpacity 200）；
+  没有插件时只隐藏“编辑模式”
 - 提示条 280×30（可关闭）；列表卡片 280×200，悬停 alpha 80→200
 - 启动显示面板；窗口失活自动隐藏；再次启动通过 D-Bus `org.deepin.dde.PluginManager1.Show` 重新弹出
 - 自启动参数 `--hidden`（仅驻留，不显示面板）

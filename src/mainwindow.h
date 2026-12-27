@@ -195,6 +195,7 @@ private:
     void setFocusToItem(int row, bool focusCloseButton = false);
     void placeWidgetAt(ItemData *item, const QPoint &pos);
     bool cardDragGuardActive() const;
+    void installNewPlugin();
     ItemData *itemForPlugin(const QString &pluginId) const;
     bool addInstanceAt(ItemData *item, const QPoint &center);
     void removeInstance(const QString &instanceId);
@@ -213,7 +214,7 @@ private:
     DRegionMonitor *m_regionMonitor;
 
     DWidget *m_content;
-    IconButton *m_clearButton;
+    IconButton *m_newPluginButton;
     IconButton *m_editButton = nullptr;
     bool m_editMode = false;
     QList<DesktopEditOverlay *> m_editOverlays;
@@ -249,6 +250,7 @@ private:
     QMargins m_currentMargins;
     
     bool m_showTipsWidget = true;
+    bool m_dialogActive = false;
     QPointer<ItemData> m_draggingItem;
     bool m_cardDragActive = false;
     QElapsedTimer m_lastCardDragFinished;

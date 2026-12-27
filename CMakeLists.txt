@@ -47,6 +47,7 @@ add_executable(dde-plugin-manager
     src/itemdata.cpp
     src/droptarget.cpp
     src/widgetinstance.cpp
+    src/plugininstaller.cpp
     src/desktopeditoverlay.cpp
     src/desktopedittoolbar.cpp
     src/pluginmodel.cpp

@@ -103,17 +103,11 @@ void DesktopEditOverlay::rebuildChrome()
         label->setMargin(QFontMetrics(label->font()).height() / 4);
         m_nameLabels.append(label);
 
-        // 每个实例常驻的移除按钮：DTK 原生 DIconButton（圆形红底 + 原生关闭图标）
+        // 每个实例常驻的移除按钮：默认 DTK DIconButton（原生关闭图标，不做自定义底色）
         auto *button = new DIconButton(DStyle::SP_CloseButton, this);
         button->setFocusPolicy(Qt::NoFocus);
         button->setCursor(Qt::PointingHandCursor);
         button->setToolTip(tr("移除小组件"));
-        button->setEnabledCircle(true);
-        button->setBackgroundRole(QPalette::Highlight);
-        QPalette palette = button->palette();
-        palette.setColor(QPalette::Highlight, QColor(0xda, 0x36, 0x33));
-        palette.setColor(QPalette::HighlightedText, Qt::white);
-        button->setPalette(palette);
         connect(button, &QAbstractButton::clicked, this, [this, id = widget.id](bool) {
             Q_EMIT removeRequested(id);
         });

@@ -23,7 +23,7 @@ class QScreen;
  *
  * 编辑层的界面元素全部使用 DTK 原生控件：顶部“完成”工具条是独立的
  * DesktopEditToolbar 顶层 DBlurEffectWidget 窗口（只有那个小窗口是毛玻璃），
- * 本窗口只提供全屏输入层和每个实例始终显示的 DLabel 名标签与红底 DIconButton。
+ * 本窗口只提供全屏输入层和每个实例始终显示的 DLabel 名标签与默认 DIconButton。
  */
 class DesktopEditOverlay : public QWidget
 {
