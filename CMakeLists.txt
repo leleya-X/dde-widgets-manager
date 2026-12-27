@@ -48,6 +48,7 @@ add_executable(dde-plugin-manager
     src/droptarget.cpp
     src/widgetinstance.cpp
     src/desktopeditoverlay.cpp
+    src/desktopedittoolbar.cpp
     src/pluginmodel.cpp
     src/displaymanager/displaymanager.cpp
     src/resources.qrc

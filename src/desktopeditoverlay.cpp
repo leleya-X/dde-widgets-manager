@@ -8,9 +8,9 @@
 #include <QDebug>
 #include <QFont>
 #include <QGuiApplication>
-#include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QMouseEvent>
+#include <QPalette>
 #include <QPainter>
 #include <QPainterPath>
 #include <QResizeEvent>
@@ -28,9 +28,6 @@ namespace {
 // 编辑层放在 LayerButtom：高于桌面图标画布/壁纸/小组件（LayerBackground），
 // 低于普通应用窗口（layer-shell 语义：background < buttom < normal < top < overlay），
 // 因此编辑桌面时不会挡住正在使用的应用窗口。
-constexpr int ToolbarTopMargin = 16;
-constexpr int ToolbarHeight = 56;
-constexpr int ToolbarMinWidth = 360;
 constexpr int NameGap = 6;
 constexpr int WidgetRadius = 18;
 constexpr int ChromeMargin = 8;
@@ -86,51 +83,17 @@ void DesktopEditOverlay::setupLayerShell()
 
 void DesktopEditOverlay::setupChrome()
 {
-    // ---- 顶部“完成”工具条：与右侧管理器面板相同的 DBlurEffectWidget 材质 ----
-    m_toolbar = new DBlurEffectWidget(this);
-    m_toolbar->setObjectName(QStringLiteral("DesktopEditToolbar"));
-    m_toolbar->setAttribute(Qt::WA_NoMousePropagation, true);
-    m_toolbar->setFocusPolicy(Qt::NoFocus);
-    m_toolbar->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-
-    auto *barLayout = new QHBoxLayout(m_toolbar);
-    barLayout->setContentsMargins(20, 10, 12, 10);
-    barLayout->setSpacing(16);
-
-    m_toolbarLabel = new DLabel(tr("拖动桌面小组件调整位置"), m_toolbar);
-    m_toolbarLabel->setFocusPolicy(Qt::NoFocus);
-    DFontSizeManager::instance()->bind(m_toolbarLabel, DFontSizeManager::T7, QFont::Medium);
-    barLayout->addWidget(m_toolbarLabel, 0, Qt::AlignVCenter);
-
-    m_doneButton = new DSuggestButton(tr("完成"), m_toolbar);
-    m_doneButton->setFocusPolicy(Qt::NoFocus);
-    m_doneButton->setFixedHeight(36);
-    m_doneButton->setMinimumWidth(84);
-    barLayout->addWidget(m_doneButton, 0, Qt::AlignVCenter);
-
-    m_toolbar->setFixedHeight(ToolbarHeight);
-    m_toolbar->setMinimumWidth(ToolbarMinWidth);
-    connect(m_doneButton, &QAbstractButton::clicked, this, [this](bool) {
-        Q_EMIT exitRequested();
-    });
-
-    // ---- 悬停/拖动时的实例名标签：同为毛玻璃材质，不拦截鼠标 ----
-    m_namePanel = new DBlurEffectWidget(this);
-    m_namePanel->setObjectName(QStringLiteral("DesktopEditNamePanel"));
-    m_namePanel->setAttribute(Qt::WA_TransparentForMouseEvents, true);
-    m_namePanel->setFocusPolicy(Qt::NoFocus);
-    m_namePanel->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-
-    auto *nameLayout = new QHBoxLayout(m_namePanel);
-    nameLayout->setContentsMargins(12, 4, 12, 4);
-    nameLayout->setSpacing(0);
-
-    m_nameLabel = new DLabel(m_namePanel);
+    // ---- 悬停/拖动时的实例名标签：普通 DTK DLabel，不参与窗口模糊 ----
+    m_nameLabel = new DLabel(this);
     m_nameLabel->setAttribute(Qt::WA_TransparentForMouseEvents, true);
     m_nameLabel->setFocusPolicy(Qt::NoFocus);
+    m_nameLabel->setAutoFillBackground(true);
+    m_nameLabel->setBackgroundRole(QPalette::ToolTipBase);
+    m_nameLabel->setForegroundRole(QPalette::ToolTipText);
+    m_nameLabel->setMargin(4);
+    m_nameLabel->setAlignment(Qt::AlignCenter);
     DFontSizeManager::instance()->bind(m_nameLabel, DFontSizeManager::T8, QFont::Medium);
-    nameLayout->addWidget(m_nameLabel, 0, Qt::AlignCenter);
-    m_namePanel->hide();
+    m_nameLabel->hide();
 
     // ---- 实例移除按钮：DTK 原生标题栏关闭按钮 ----
     m_closeButton = new DWindowCloseButton(this);
@@ -145,30 +108,6 @@ void DesktopEditOverlay::setupChrome()
             Q_EMIT removeRequested(m_widgets.at(index).id);
     });
 
-    applyPanelStyle();
-}
-
-void DesktopEditOverlay::applyPanelStyle()
-{
-    const auto stylePanel = [this](DBlurEffectWidget *panel, int radius) {
-        if (!panel)
-            return;
-        // 与右侧管理器面板一样走 compositor 窗口模糊 + AutoColor 蒙层
-        panel->setBlendMode(DBlurEffectWidget::BehindWindowBlend);
-        panel->setMaskColor(DBlurEffectWidget::AutoColor);
-        panel->setMaskAlpha(m_maskAlpha);
-        panel->setBlurRectXRadius(radius);
-        panel->setBlurRectYRadius(radius);
-    };
-    stylePanel(m_toolbar, m_panelRadius);
-    stylePanel(m_namePanel, qMin(m_panelRadius, 12));
-}
-
-void DesktopEditOverlay::setPanelStyle(quint8 maskAlpha, int radius)
-{
-    m_maskAlpha = maskAlpha;
-    m_panelRadius = qMax(0, radius);
-    applyPanelStyle();
 }
 
 void DesktopEditOverlay::setWidgets(const QList<WidgetInfo> &widgets)
@@ -177,8 +116,8 @@ void DesktopEditOverlay::setWidgets(const QList<WidgetInfo> &widgets)
     m_dragIndex = -1;
     m_hoverIndex = -1;
     m_writeWarned = false;
-    if (m_namePanel)
-        m_namePanel->hide();
+    if (m_nameLabel)
+        m_nameLabel->hide();
     if (m_closeButton)
         m_closeButton->hide();
     update();
@@ -190,14 +129,12 @@ void DesktopEditOverlay::showEvent(QShowEvent *event)
     if (m_screen)
         setGeometry(m_screen->geometry());
     QWidget::showEvent(event);
-    positionToolbar();
     updateChrome();
 }
 
 void DesktopEditOverlay::resizeEvent(QResizeEvent *event)
 {
     QWidget::resizeEvent(event);
-    positionToolbar();
     updateChrome();
 }
 
@@ -265,24 +202,14 @@ void DesktopEditOverlay::writePlacement(const WidgetInfo &widget)
     }
 }
 
-void DesktopEditOverlay::positionToolbar()
-{
-    if (!m_toolbar)
-        return;
-    m_toolbar->adjustSize();
-    const int x = (width() - m_toolbar->width()) / 2;
-    m_toolbar->move(qMax(0, x), ToolbarTopMargin);
-    m_toolbar->raise();
-}
-
 void DesktopEditOverlay::updateChrome()
 {
-    if (!m_namePanel || !m_closeButton)
+    if (!m_nameLabel || !m_closeButton)
         return;
 
     const int index = activeWidgetIndex();
     if (index < 0 || index >= m_widgets.size()) {
-        m_namePanel->hide();
+        m_nameLabel->hide();
         m_closeButton->hide();
         return;
     }
@@ -290,16 +217,16 @@ void DesktopEditOverlay::updateChrome()
     const QRect wr = localRect(m_widgets.at(index).rect);
 
     m_nameLabel->setText(m_widgets.at(index).name);
-    m_namePanel->adjustSize();
+    m_nameLabel->adjustSize();
     int nameX = wr.left() + ChromeMargin;
-    int nameY = wr.top() - m_namePanel->height() - NameGap;
+    int nameY = wr.top() - m_nameLabel->height() - NameGap;
     if (nameY < 0)
         nameY = wr.top() + ChromeMargin;
-    nameX = qBound(0, nameX, qMax(0, width() - m_namePanel->width()));
-    nameY = qBound(0, nameY, qMax(0, height() - m_namePanel->height()));
-    m_namePanel->move(nameX, nameY);
-    m_namePanel->show();
-    m_namePanel->raise();
+    nameX = qBound(0, nameX, qMax(0, width() - m_nameLabel->width()));
+    nameY = qBound(0, nameY, qMax(0, height() - m_nameLabel->height()));
+    m_nameLabel->move(nameX, nameY);
+    m_nameLabel->show();
+    m_nameLabel->raise();
 
     int closeX = wr.right() - ChromeMargin - m_closeButton->width() + 1;
     int closeY = wr.top() + ChromeMargin;
@@ -308,9 +235,6 @@ void DesktopEditOverlay::updateChrome()
     m_closeButton->move(closeX, closeY);
     m_closeButton->show();
     m_closeButton->raise();
-
-    if (m_toolbar)
-        m_toolbar->raise();
 }
 
 void DesktopEditOverlay::paintEvent(QPaintEvent *event)

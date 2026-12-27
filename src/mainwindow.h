@@ -34,6 +34,7 @@ DGUI_USE_NAMESPACE
 class QPushButton;
 class QPropertyAnimation;
 class QSequentialAnimationGroup;
+class DesktopEditToolbar;
 
 using DBusDisplay = org::deepin::dde::Display1;
 using DisplayMonitor = org::deepin::dde::display1::Monitor;
@@ -214,6 +215,7 @@ private:
     IconButton *m_editButton = nullptr;
     bool m_editMode = false;
     QList<DesktopEditOverlay *> m_editOverlays;
+    QList<DesktopEditToolbar *> m_editToolbars;
     ListView *m_listview;
     PluginModel *m_model;
     ItemDelegate *m_itemDelegate;

@@ -41,10 +41,11 @@ IconButton 源码与交互，只把卡片内容换成**桌面插件条目**与�
   状态文件，小组件只负责读取并应用位置，**不重启小组件、也不在小组件里写任何
   编辑/拖动代码**。悬停/拖动时显示实例名和右上角移除按钮（×），可直接删除该实例
   （等价于 KDE 编辑模式下移除组件）。点击“完成”或按 Esc 退出并回到管理器面板。
-  编辑层 UI 使用 DTK 原生控件：顶部工具条与实例名标签是 `DBlurEffectWidget`
-  （`BehindWindowBlend` + `AutoColor`，蒙层透明度/圆角与右侧管理器面板一致），
-  文字是 `DLabel`，“完成”是 `DSuggestButton`，移除按钮是 `DWindowCloseButton`；
-  只有组件外框是编辑层按语义画的高亮框。
+  编辑层 UI 使用 DTK 原生控件：顶部“完成”工具条是独立的顶层
+  `DBlurEffectWidget` 小窗口（`BehindWindowBlend` + `AutoColor`，蒙层透明度/圆角
+  与右侧管理器面板一致）——它是唯一使用毛玻璃材质的编辑元素，全屏编辑层本身
+  不模糊。工具条文字是 `DLabel`、“完成”是 `DSuggestButton`；实例名标签是普通
+  `DLabel`，移除按钮是 `DWindowCloseButton`；组件外框是编辑层按语义画的高亮框。
   命中检测与编辑框大小取自插件 `metadata.json` 的 `Plugin.Width` / `Plugin.Height`
   （缺省 300×128）。
 - **生命周期**：管理器启动时（登录自启动 `--hidden`）扫描实例目录，为每个实例补齐

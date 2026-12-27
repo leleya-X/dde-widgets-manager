@@ -7,6 +7,7 @@
 #include "displaymanager.h"
 #include "constants.h"
 #include "widgetinstance.h"
+#include "desktopedittoolbar.h"
 
 #include <QLabel>
 #include <QPushButton>
@@ -180,6 +181,9 @@ MainWindow::~MainWindow()
     for (DesktopEditOverlay *overlay : m_editOverlays)
         delete overlay;
     m_editOverlays.clear();
+    for (DesktopEditToolbar *toolbar : m_editToolbars)
+        delete toolbar;
+    m_editToolbars.clear();
 }
 
 double MainWindow::opacity()
@@ -1052,9 +1056,6 @@ void MainWindow::createEditOverlays()
 
     for (QScreen *screen : QGuiApplication::screens()) {
         auto *overlay = new DesktopEditOverlay(screen);
-        // 编辑层工具条/名标签与右侧管理器面板同材质：同样的蒙层透明度和圆角
-        const int maskAlpha = qBound(0, qRound(opacity() * 255.0), 255);
-        overlay->setPanelStyle(static_cast<quint8>(maskAlpha), m_cornerRadius);
         connect(overlay, &DesktopEditOverlay::exitRequested, this, [this]() {
             setEditMode(false);
         });
@@ -1065,10 +1066,30 @@ void MainWindow::createEditOverlays()
         overlay->show();
         m_editOverlays.append(overlay);
     }
+
+    // 顶部“完成”确认条单独作为一个小窗口；只有它使用与右侧管理器面板相同的
+    // DBlurEffectWidget 材质，全屏编辑层本身不参与模糊。
+    const int maskAlpha = qBound(0, qRound(opacity() * 255.0), 255);
+    for (QScreen *screen : QGuiApplication::screens()) {
+        auto *toolbar = new DesktopEditToolbar(screen);
+        toolbar->setPanelStyle(static_cast<quint8>(maskAlpha), m_cornerRadius);
+        connect(toolbar, &DesktopEditToolbar::exitRequested, this, [this]() {
+            setEditMode(false);
+        });
+        toolbar->show();
+        m_editToolbars.append(toolbar);
+    }
 }
 
 void MainWindow::destroyEditOverlays()
 {
+    const auto toolbars = m_editToolbars;
+    m_editToolbars.clear();
+    for (DesktopEditToolbar *toolbar : toolbars) {
+        toolbar->hide();
+        toolbar->deleteLater();
+    }
+
     const auto overlays = m_editOverlays;
     m_editOverlays.clear();
     for (DesktopEditOverlay *overlay : overlays) {
