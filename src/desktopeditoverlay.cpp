@@ -9,6 +9,7 @@
 #include <QFont>
 #include <QFontMetrics>
 #include <QGuiApplication>
+#include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPalette>
@@ -86,12 +87,13 @@ void DesktopEditOverlay::rebuildChrome()
         button->hide();
         button->deleteLater();
     }
-    for (DCommandLinkButton *button : m_configButtons) {
-        button->hide();
-        button->deleteLater();
+    for (DBlurEffectWidget *panel : m_configPanels) {
+        panel->hide();
+        panel->deleteLater();
     }
     m_nameLabels.clear();
     m_closeButtons.clear();
+    m_configPanels.clear();
     m_configButtons.clear();
 
     for (const WidgetInfo &widget : m_widgets) {
@@ -118,9 +120,18 @@ void DesktopEditOverlay::rebuildChrome()
         });
         m_closeButtons.append(button);
 
-        // 每个实例的设置入口：复用 DTK DSettingsDialog 读取插件 settings.json
+        // 每个实例的设置入口：与顶部“完成”工具条使用同一种 DBlurEffectWidget
+        // 面板底；内部仍然是 DTK 原生 DCommandLinkButton
         const QString displayName = widget.name.isEmpty() ? widget.id : widget.name;
-        auto *configButton = new DCommandLinkButton(tr("配置%1").arg(displayName), this);
+        auto *configPanel = new DBlurEffectWidget(this);
+        configPanel->setBlendMode(DBlurEffectWidget::BehindWindowBlend);
+        configPanel->setMaskColor(DBlurEffectWidget::AutoColor);
+        configPanel->setMaskAlpha(m_panelMaskAlpha);
+        configPanel->setBlurRectXRadius(m_panelRadius);
+        configPanel->setBlurRectYRadius(m_panelRadius);
+        configPanel->setFocusPolicy(Qt::NoFocus);
+
+        auto *configButton = new DCommandLinkButton(tr("配置%1").arg(displayName), configPanel);
         configButton->setFocusPolicy(Qt::NoFocus);
         configButton->setCursor(Qt::PointingHandCursor);
         configButton->setAttribute(Qt::WA_NoMousePropagation, true);
@@ -128,6 +139,16 @@ void DesktopEditOverlay::rebuildChrome()
         connect(configButton, &QAbstractButton::clicked, this, [this, id = widget.id](bool) {
             Q_EMIT configureRequested(id);
         });
+        auto *configLayout = new QHBoxLayout(configPanel);
+        const int configFontHeight = QFontMetrics(configButton->font()).height();
+        const int configPaddingX = qMax(1, configFontHeight / 4);
+        const int configPaddingY = qMax(1, configFontHeight / 8);
+        configLayout->setContentsMargins(configPaddingX, configPaddingY,
+                                         configPaddingX, configPaddingY);
+        configLayout->setSpacing(0);
+        configLayout->setSizeConstraint(QLayout::SetFixedSize);
+        configLayout->addWidget(configButton);
+        m_configPanels.append(configPanel);
         m_configButtons.append(configButton);
     }
 }
@@ -140,6 +161,17 @@ void DesktopEditOverlay::setWidgets(const QList<WidgetInfo> &widgets)
     m_writeWarned = false;
     rebuildChrome();
     updateChrome();
+}
+
+void DesktopEditOverlay::setPanelStyle(quint8 maskAlpha, int radius)
+{
+    m_panelMaskAlpha = maskAlpha;
+    m_panelRadius = qMax(0, radius);
+    for (DBlurEffectWidget *panel : m_configPanels) {
+        panel->setMaskAlpha(m_panelMaskAlpha);
+        panel->setBlurRectXRadius(m_panelRadius);
+        panel->setBlurRectYRadius(m_panelRadius);
+    }
 }
 
 void DesktopEditOverlay::showEvent(QShowEvent *event)
@@ -217,7 +249,7 @@ void DesktopEditOverlay::updateChrome()
 {
     for (int i = 0; i < m_widgets.size(); ++i) {
         if (i >= m_nameLabels.size() || i >= m_closeButtons.size()
-                || i >= m_configButtons.size())
+                || i >= m_configPanels.size() || i >= m_configButtons.size())
             break;
 
         const QRect wr = localRect(m_widgets.at(i).rect);
@@ -226,24 +258,24 @@ void DesktopEditOverlay::updateChrome()
         label->adjustSize();
         const int labelMargin = QFontMetrics(label->font()).height() / 4;
 
-        DCommandLinkButton *configButton = m_configButtons.at(i);
-        configButton->resize(configButton->sizeHint());
+        DBlurEffectWidget *configPanel = m_configPanels.at(i);
+        configPanel->resize(configPanel->sizeHint());
 
-        int configX = wr.x() + (wr.width() - configButton->width()) / 2;
+        int configX = wr.x() + (wr.width() - configPanel->width()) / 2;
         int configY = wr.y() + wr.height() + labelMargin;
         bool configAbove = false;
-        if (configY + configButton->height() > height()) {
-            const int aboveY = wr.y() - configButton->height() - labelMargin;
+        if (configY + configPanel->height() > height()) {
+            const int aboveY = wr.y() - configPanel->height() - labelMargin;
             if (aboveY >= 0) {
                 configY = aboveY;
                 configAbove = true;
             } else {
                 // 上下都放不下时退到组件底部内侧
-                configY = wr.y() + wr.height() - configButton->height() - labelMargin;
+                configY = wr.y() + wr.height() - configPanel->height() - labelMargin;
             }
         }
-        configX = qBound(0, configX, qMax(0, width() - configButton->width()));
-        configY = qBound(0, configY, qMax(0, height() - configButton->height()));
+        configX = qBound(0, configX, qMax(0, width() - configPanel->width()));
+        configY = qBound(0, configY, qMax(0, height() - configPanel->height()));
 
         int nameX = wr.x() + labelMargin;
         int nameY = wr.y() - label->height() - labelMargin;
@@ -261,9 +293,15 @@ void DesktopEditOverlay::updateChrome()
         label->show();
         label->raise();
 
-        configButton->move(configX, configY);
-        configButton->show();
-        configButton->raise();
+        configPanel->move(configX, configY);
+        // DBlurEffectWidget(BehindWindowBlend) 移动子控件时不会刷新窗口管理器的
+        // 模糊区域；拖动期间先隐藏，落点后重新 show，showEvent 会以新位置刷新。
+        if (m_dragIndex >= 0) {
+            configPanel->hide();
+        } else {
+            configPanel->show();
+            configPanel->raise();
+        }
 
         DIconButton *button = m_closeButtons.at(i);
         // 关键：按钮现在是自适应尺寸，必须先把尺寸落到 sizeHint 再算位置。

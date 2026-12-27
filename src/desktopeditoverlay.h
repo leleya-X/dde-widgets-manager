@@ -7,6 +7,7 @@
 #include <DLabel>
 #include <DIconButton>
 #include <DCommandLinkButton>
+#include <DBlurEffectWidget>
 
 #include <QList>
 #include <QPointF>
@@ -23,9 +24,10 @@ class QScreen;
  * 写回该实例的状态文件，由插件应用。这样组件本身不承担任何编辑/拖动逻辑。
  *
  * 编辑层的界面元素全部使用 DTK 原生控件：顶部“完成”工具条是独立的
- * DesktopEditToolbar 顶层 DBlurEffectWidget 窗口（只有那个小窗口是毛玻璃），
- * 本窗口只提供全屏输入层和每个实例始终显示的 DLabel 名标签、默认 DIconButton
- * 移除按钮以及底部的“配置<组件名>”入口（底部不够时放到顶部）。
+ * DesktopEditToolbar 顶层 DBlurEffectWidget 窗口；本窗口提供全屏输入层、
+ * 每个实例的 DLabel 名标签、默认 DIconButton 移除按钮，以及底部的
+ * “配置<组件名>”入口（底部不够时放到顶部）。配置入口自身也使用与“完成”
+ * 工具条一致的 DBlurEffectWidget 面板底（模糊/底色、透明度、圆角）。
  */
 class DesktopEditOverlay : public QWidget
 {
@@ -42,6 +44,7 @@ public:
 
     QScreen *targetScreen() const { return m_screen; }
     void setWidgets(const QList<WidgetInfo> &widgets);
+    void setPanelStyle(quint8 maskAlpha, int radius);
 
 Q_SIGNALS:
     void exitRequested();
@@ -77,7 +80,10 @@ private:
 
     QList<Dtk::Widget::DLabel *> m_nameLabels;
     QList<Dtk::Widget::DIconButton *> m_closeButtons;
+    QList<Dtk::Widget::DBlurEffectWidget *> m_configPanels;
     QList<Dtk::Widget::DCommandLinkButton *> m_configButtons;
+    quint8 m_panelMaskAlpha = 204;
+    int m_panelRadius = 0;
 };
 
 #endif // DESKTOPEDITOVERLAY_H

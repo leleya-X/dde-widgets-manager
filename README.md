@@ -49,6 +49,10 @@ IconButton 源码与交互，只把卡片内容换成**桌面插件条目**与�
   文件的 `config` 对象，类型为按分组的嵌套对象。没有 `settings.json` 的组件会
   提示“这个组件没有可配置项”。插件 QML 从实例状态文件读取 `config` 即可实时
   应用设置。
+  “配置<组件名>”入口自身使用与顶部“完成”工具条一致的 DBlurEffectWidget 面板底
+  （同样的模糊/底色、透明度和圆角），文字按钮为 DTK 原生 DCommandLinkButton；
+  设置窗口直接使用 DTK 标准 `DSettingsDialog` 和标配控件工厂，标题栏、对话框
+  按钮、翻译和布局均沿用 DTK，不在其内部自绘设置控件。
   点击“完成”或按 Esc 退出并回到管理器面板。
   编辑层 UI 使用 DTK 原生控件：顶部“完成”工具条是独立的顶层
   `DBlurEffectWidget` 小窗口（`BehindWindowBlend` + `AutoColor`，蒙层透明度/圆角

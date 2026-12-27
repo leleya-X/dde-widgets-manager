@@ -1344,8 +1344,10 @@ void MainWindow::createEditOverlays()
 {
     destroyEditOverlays();
 
+    const int maskAlpha = qBound(0, qRound(opacity() * 255.0), 255);
     for (QScreen *screen : QGuiApplication::screens()) {
         auto *overlay = new DesktopEditOverlay(screen);
+        overlay->setPanelStyle(static_cast<quint8>(maskAlpha), m_cornerRadius);
         connect(overlay, &DesktopEditOverlay::exitRequested, this, [this]() {
             setEditMode(false);
         });
@@ -1361,9 +1363,8 @@ void MainWindow::createEditOverlays()
         m_editOverlays.append(overlay);
     }
 
-    // 顶部“完成”确认条单独作为一个小窗口；只有它使用与右侧管理器面板相同的
+    // 顶部“完成”确认条和每个组件的“配置”入口都使用与右侧管理器面板一致的
     // DBlurEffectWidget 材质，全屏编辑层本身不参与模糊。
-    const int maskAlpha = qBound(0, qRound(opacity() * 255.0), 255);
     for (QScreen *screen : QGuiApplication::screens()) {
         auto *toolbar = new DesktopEditToolbar(screen);
         toolbar->setPanelStyle(static_cast<quint8>(maskAlpha), m_cornerRadius);

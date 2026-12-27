@@ -9,7 +9,6 @@
 #include <DTitlebar>
 #include <dsettingsbackend.h>
 
-#include <QAbstractButton>
 #include <QDebug>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -130,8 +129,6 @@ bool WidgetConfigDialog::open(QWidget *parent,
     dialog.setResetVisible(true);
     if (DTitlebar *titleBar = dialog.findChild<DTitlebar *>())
         titleBar->setTitle(title);
-    if (QAbstractButton *reset = dialog.findChild<QAbstractButton *>(QStringLiteral("SettingsContentReset")))
-        reset->setText(QObject::tr("恢复默认"));
     dialog.exec();
 
     // 让已排队的 setOption 事件在后台线程中全部落盘，再停止该线程
