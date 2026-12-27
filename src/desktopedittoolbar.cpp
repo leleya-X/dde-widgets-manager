@@ -3,7 +3,6 @@
 
 #include "desktopedittoolbar.h"
 
-#include <QAbstractButton>
 #include <QFont>
 #include <QGuiApplication>
 #include <QHBoxLayout>
@@ -48,12 +47,13 @@ DesktopEditToolbar::DesktopEditToolbar(QScreen *screen, QWidget *parent)
     DFontSizeManager::instance()->bind(m_label, DFontSizeManager::T7, QFont::Medium);
     layout->addWidget(m_label, 0, Qt::AlignVCenter);
 
-    m_doneButton = new DSuggestButton(tr("完成"), this);
-    m_doneButton->setFocusPolicy(Qt::NoFocus);
+    m_doneButton = new IconButton(tr("完成"), this);
+    m_doneButton->setFocusPolicy(Qt::StrongFocus);
     m_doneButton->setFixedHeight(36);
-    m_doneButton->setMinimumWidth(84);
+    m_doneButton->setBackOpacity(200);
+    m_doneButton->setRadius(8);
     layout->addWidget(m_doneButton, 0, Qt::AlignVCenter);
-    connect(m_doneButton, &QAbstractButton::clicked, this, [this](bool) {
+    connect(m_doneButton, &IconButton::clicked, this, [this]() {
         Q_EMIT exitRequested();
     });
 

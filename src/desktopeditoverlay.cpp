@@ -11,14 +11,13 @@
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPalette>
-#include <QPainter>
-#include <QPainterPath>
 #include <QResizeEvent>
 #include <QScreen>
 #include <QShowEvent>
 #include <QWindow>
 
 #include <DFontSizeManager>
+#include <DStyle>
 
 #include <dde-shell/dlayershellwindow.h>
 
@@ -29,7 +28,6 @@ namespace {
 // 低于普通应用窗口（layer-shell 语义：background < buttom < normal < top < overlay），
 // 因此编辑桌面时不会挡住正在使用的应用窗口。
 constexpr int NameGap = 6;
-constexpr int WidgetRadius = 18;
 constexpr int ChromeMargin = 8;
 constexpr int CloseButtonSize = 24;
 }
@@ -51,7 +49,6 @@ DesktopEditOverlay::DesktopEditOverlay(QScreen *screen, QWidget *parent)
     setGeometry(m_screen->geometry());
 
     setupLayerShell();
-    setupChrome();
 }
 
 void DesktopEditOverlay::setupLayerShell()
@@ -81,33 +78,51 @@ void DesktopEditOverlay::setupLayerShell()
     layerShell->setScope(QStringLiteral("dde-plugin-manager/desktop-edit"));
 }
 
-void DesktopEditOverlay::setupChrome()
+void DesktopEditOverlay::rebuildChrome()
 {
-    // ---- 悬停/拖动时的实例名标签：普通 DTK DLabel，不参与窗口模糊 ----
-    m_nameLabel = new DLabel(this);
-    m_nameLabel->setAttribute(Qt::WA_TransparentForMouseEvents, true);
-    m_nameLabel->setFocusPolicy(Qt::NoFocus);
-    m_nameLabel->setAutoFillBackground(true);
-    m_nameLabel->setBackgroundRole(QPalette::ToolTipBase);
-    m_nameLabel->setForegroundRole(QPalette::ToolTipText);
-    m_nameLabel->setMargin(4);
-    m_nameLabel->setAlignment(Qt::AlignCenter);
-    DFontSizeManager::instance()->bind(m_nameLabel, DFontSizeManager::T8, QFont::Medium);
-    m_nameLabel->hide();
+    for (DLabel *label : m_nameLabels) {
+        label->hide();
+        label->deleteLater();
+    }
+    for (DIconButton *button : m_closeButtons) {
+        button->hide();
+        button->deleteLater();
+    }
+    m_nameLabels.clear();
+    m_closeButtons.clear();
 
-    // ---- 实例移除按钮：DTK 原生标题栏关闭按钮 ----
-    m_closeButton = new DWindowCloseButton(this);
-    m_closeButton->setFixedSize(CloseButtonSize, CloseButtonSize);
-    m_closeButton->setFocusPolicy(Qt::NoFocus);
-    m_closeButton->setCursor(Qt::PointingHandCursor);
-    m_closeButton->setToolTip(tr("移除小组件"));
-    m_closeButton->hide();
-    connect(m_closeButton, &QAbstractButton::clicked, this, [this](bool) {
-        const int index = activeWidgetIndex();
-        if (index >= 0 && index < m_widgets.size())
-            Q_EMIT removeRequested(m_widgets.at(index).id);
-    });
+    for (const WidgetInfo &widget : m_widgets) {
+        // 每个实例常驻的原生名字标签：普通 DTK DLabel，工具提示配色，不转发鼠标
+        auto *label = new DLabel(this);
+        label->setText(widget.name);
+        label->setAttribute(Qt::WA_TransparentForMouseEvents, true);
+        label->setFocusPolicy(Qt::NoFocus);
+        label->setAutoFillBackground(true);
+        label->setBackgroundRole(QPalette::ToolTipBase);
+        label->setForegroundRole(QPalette::ToolTipText);
+        label->setMargin(4);
+        label->setAlignment(Qt::AlignCenter);
+        DFontSizeManager::instance()->bind(label, DFontSizeManager::T8, QFont::Medium);
+        m_nameLabels.append(label);
 
+        // 每个实例常驻的移除按钮：DTK 原生 DIconButton（圆形红底 + 原生关闭图标）
+        auto *button = new DIconButton(DStyle::SP_CloseButton, this);
+        button->setFixedSize(CloseButtonSize, CloseButtonSize);
+        button->setIconSize(QSize(16, 16));
+        button->setFocusPolicy(Qt::NoFocus);
+        button->setCursor(Qt::PointingHandCursor);
+        button->setToolTip(tr("移除小组件"));
+        button->setEnabledCircle(true);
+        button->setBackgroundRole(QPalette::Highlight);
+        QPalette palette = button->palette();
+        palette.setColor(QPalette::Highlight, QColor(0xda, 0x36, 0x33));
+        palette.setColor(QPalette::HighlightedText, Qt::white);
+        button->setPalette(palette);
+        connect(button, &QAbstractButton::clicked, this, [this, id = widget.id](bool) {
+            Q_EMIT removeRequested(id);
+        });
+        m_closeButtons.append(button);
+    }
 }
 
 void DesktopEditOverlay::setWidgets(const QList<WidgetInfo> &widgets)
@@ -116,11 +131,7 @@ void DesktopEditOverlay::setWidgets(const QList<WidgetInfo> &widgets)
     m_dragIndex = -1;
     m_hoverIndex = -1;
     m_writeWarned = false;
-    if (m_nameLabel)
-        m_nameLabel->hide();
-    if (m_closeButton)
-        m_closeButton->hide();
-    update();
+    rebuildChrome();
     updateChrome();
 }
 
@@ -162,11 +173,6 @@ int DesktopEditOverlay::widgetIndexAt(const QPoint &globalPos) const
     return -1;
 }
 
-int DesktopEditOverlay::activeWidgetIndex() const
-{
-    return m_dragIndex >= 0 ? m_dragIndex : m_hoverIndex;
-}
-
 void DesktopEditOverlay::updateHover(const QPoint &globalPos)
 {
     const int index = widgetIndexAt(globalPos);
@@ -176,8 +182,6 @@ void DesktopEditOverlay::updateHover(const QPoint &globalPos)
     m_hoverIndex = index;
     if (m_dragIndex < 0)
         setCursor(index >= 0 ? Qt::SizeAllCursor : Qt::ArrowCursor);
-    update();
-    updateChrome();
 }
 
 void DesktopEditOverlay::clampToScreen(QRect &rect) const
@@ -204,71 +208,32 @@ void DesktopEditOverlay::writePlacement(const WidgetInfo &widget)
 
 void DesktopEditOverlay::updateChrome()
 {
-    if (!m_nameLabel || !m_closeButton)
-        return;
-
-    const int index = activeWidgetIndex();
-    if (index < 0 || index >= m_widgets.size()) {
-        m_nameLabel->hide();
-        m_closeButton->hide();
-        return;
-    }
-
-    const QRect wr = localRect(m_widgets.at(index).rect);
-
-    m_nameLabel->setText(m_widgets.at(index).name);
-    m_nameLabel->adjustSize();
-    int nameX = wr.left() + ChromeMargin;
-    int nameY = wr.top() - m_nameLabel->height() - NameGap;
-    if (nameY < 0)
-        nameY = wr.top() + ChromeMargin;
-    nameX = qBound(0, nameX, qMax(0, width() - m_nameLabel->width()));
-    nameY = qBound(0, nameY, qMax(0, height() - m_nameLabel->height()));
-    m_nameLabel->move(nameX, nameY);
-    m_nameLabel->show();
-    m_nameLabel->raise();
-
-    int closeX = wr.right() - ChromeMargin - m_closeButton->width() + 1;
-    int closeY = wr.top() + ChromeMargin;
-    closeX = qBound(0, closeX, qMax(0, width() - m_closeButton->width()));
-    closeY = qBound(0, closeY, qMax(0, height() - m_closeButton->height()));
-    m_closeButton->move(closeX, closeY);
-    m_closeButton->show();
-    m_closeButton->raise();
-}
-
-void DesktopEditOverlay::paintEvent(QPaintEvent *event)
-{
-    Q_UNUSED(event)
-    QPainter painter(this);
-    painter.setRenderHint(QPainter::Antialiasing, true);
-
-    const QColor accent = palette().color(QPalette::Highlight);
-
-    auto roundedRect = [](const QRectF &r, qreal radius) {
-        QPainterPath path;
-        path.addRoundedRect(r, radius, radius);
-        return path;
-    };
-
-    // 实例外框：平时虚线，悬停/拖动时高亮。
-    // 工具条、组件名标签、移除按钮本身都是 DTK 原生控件，这里只画桌面上的框。
     for (int i = 0; i < m_widgets.size(); ++i) {
-        const QRectF r = QRectF(localRect(m_widgets.at(i).rect)).adjusted(0.5, 0.5, -0.5, -0.5);
-        const bool active = (i == m_dragIndex || i == m_hoverIndex);
-        QColor fill = accent;
-        fill.setAlpha(active ? 46 : 16);
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(fill);
-        painter.drawPath(roundedRect(r, WidgetRadius));
+        if (i >= m_nameLabels.size() || i >= m_closeButtons.size())
+            break;
 
-        QPen border(accent);
-        border.setWidthF(active ? 2.5 : 2.0);
-        if (!active)
-            border.setStyle(Qt::DashLine);
-        painter.setPen(border);
-        painter.setBrush(Qt::NoBrush);
-        painter.drawPath(roundedRect(r, WidgetRadius));
+        const QRect wr = localRect(m_widgets.at(i).rect);
+
+        DLabel *label = m_nameLabels.at(i);
+        label->adjustSize();
+        int nameX = wr.left() + ChromeMargin;
+        int nameY = wr.top() - label->height() - NameGap;
+        if (nameY < 0)
+            nameY = wr.top() + ChromeMargin;
+        nameX = qBound(0, nameX, qMax(0, width() - label->width()));
+        nameY = qBound(0, nameY, qMax(0, height() - label->height()));
+        label->move(nameX, nameY);
+        label->show();
+        label->raise();
+
+        DIconButton *button = m_closeButtons.at(i);
+        int closeX = wr.right() - ChromeMargin - button->width() + 1;
+        int closeY = wr.top() + ChromeMargin;
+        closeX = qBound(0, closeX, qMax(0, width() - button->width()));
+        closeY = qBound(0, closeY, qMax(0, height() - button->height()));
+        button->move(closeX, closeY);
+        button->show();
+        button->raise();
     }
 }
 
@@ -287,7 +252,6 @@ void DesktopEditOverlay::mousePressEvent(QMouseEvent *event)
         m_writeWarned = false;
         setFocus(Qt::MouseFocusReason);
         setCursor(Qt::ClosedHandCursor);
-        update();
         updateChrome();
         event->accept();
         return;
@@ -308,7 +272,6 @@ void DesktopEditOverlay::mouseMoveEvent(QMouseEvent *event)
             // 与 plasmashell 一样由宿主持续下发位置；插件只负责应用
             writePlacement(m_widgets.at(m_dragIndex));
             Q_EMIT widgetMoved(m_widgets.at(m_dragIndex).id, rect);
-            update();
             updateChrome();
         }
         event->accept();
@@ -328,7 +291,6 @@ void DesktopEditOverlay::mouseReleaseEvent(QMouseEvent *event)
         updateHover(toGlobal(event->position()).toPoint());
         setCursor(m_hoverIndex >= 0 ? Qt::SizeAllCursor : Qt::ArrowCursor);
         updateChrome();
-        update();
         event->accept();
         return;
     }

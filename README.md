@@ -36,17 +36,19 @@ IconButton 源码与交互，只把卡片内容换成**桌面插件条目**与�
   启动该实例的进程，实例之间互不影响。
 - **编辑模式（对标 KDE Plasma 桌面编辑模式）**：点击标题栏“编辑模式”后管理器隐藏，
   在所有屏幕显示一层全屏桌面编辑层（`LayerButtom`，高于桌面图标/小组件、低于普通
-  应用窗口）；每个已放置的小组件显示外框，顶部出现“拖动桌面小组件调整位置”工具条。
-  每个实例各自显示外框；直接按住拖动：管理器接管输入并实时把新位置写入该实例的
+  应用窗口）；顶部出现“拖动桌面小组件调整位置”工具条。直接按住组件拖动：
+  管理器接管输入并实时把新位置写入该实例的
   状态文件，小组件只负责读取并应用位置，**不重启小组件、也不在小组件里写任何
-  编辑/拖动代码**。悬停/拖动时显示实例名和右上角移除按钮（×），可直接删除该实例
-  （等价于 KDE 编辑模式下移除组件）。点击“完成”或按 Esc 退出并回到管理器面板。
+  编辑/拖动代码**。每个实例始终显示名字标签和右上角红底移除按钮（×），可直接
+  删除该实例（等价于 KDE 编辑模式下移除组件）。编辑层不绘制组件外框/蓝边。
+  点击“完成”或按 Esc 退出并回到管理器面板。
   编辑层 UI 使用 DTK 原生控件：顶部“完成”工具条是独立的顶层
   `DBlurEffectWidget` 小窗口（`BehindWindowBlend` + `AutoColor`，蒙层透明度/圆角
   与右侧管理器面板一致）——它是唯一使用毛玻璃材质的编辑元素，全屏编辑层本身
-  不模糊。工具条文字是 `DLabel`、“完成”是 `DSuggestButton`；实例名标签是普通
-  `DLabel`，移除按钮是 `DWindowCloseButton`；组件外框是编辑层按语义画的高亮框。
-  命中检测与编辑框大小取自插件 `metadata.json` 的 `Plugin.Width` / `Plugin.Height`
+  不模糊。工具条文字是 `DLabel`，“完成”按钮使用与右侧管理器标题栏按钮相同的
+  `IconButton`（36 高 / backOpacity 200 / 圆角 8）；实例名标签是常驻 `DLabel`，
+  移除按钮是常驻 `DIconButton` 的圆形红底关闭按钮。命中检测尺寸取自插件
+  `metadata.json` 的 `Plugin.Width` / `Plugin.Height`
   （缺省 300×128）。
 - **生命周期**：管理器启动时（登录自启动 `--hidden`）扫描实例目录，为每个实例补齐
   `dde-shell -p` 进程（带该实例的状态文件参数和 `QML_XHR_ALLOW_FILE_READ=1`）；
@@ -55,7 +57,7 @@ IconButton 源码与交互，只把卡片内容换成**桌面插件条目**与�
   脚本在检测到本管理器后不再写插件自启动，避免登录后出现双实例。
 - **实例状态协议**：`~/.config/dde-plugin-manager/instances/<uuid>.json`，例如
   `{"id":"<uuid>","pluginId":"org.example.dtkwidget","x":1189,"y":216,"width":300,"height":128,"config":{}}`。
-  `x`/`y` 是中心（逻辑像素），`width`/`height` 是管理器做外框和命中检测用的尺寸，
+  `x`/`y` 是中心（逻辑像素），`width`/`height` 是管理器做命中检测用的尺寸，
   `config` 预留给按实例配置。管理器用 QSaveFile 原子更新 x/y 并保留其他字段。
   插件 QML 从 `Qt.application.arguments` 中取出 `dde-plugin-manager-instance=` 参数
   （file URL）用 XMLHttpRequest 读取，每 30 ms 应用一次；未带该参数时（单独运行
@@ -105,7 +107,7 @@ libdde-shell-dev libgio-qt-dev extra-cmake-modules cmake pkg-config`。
 ## 已知限制
 
 - 仅管理第三方桌面插件，不列出也不修改系统 applet
-- 实例外框/命中尺寸取插件 metadata 的 `Plugin.Width` / `Plugin.Height`，插件 QML
+- 命中尺寸取插件 metadata 的 `Plugin.Width` / `Plugin.Height`，插件 QML
   的 `width`/`height` 需要与之一致
 - 跨屏拖动暂不支持（管理器把实例限制在当前屏内）
 - 插件 QML 需要读取 `Qt.application.arguments` 中的

@@ -5,7 +5,7 @@
 #define DESKTOPEDITOVERLAY_H
 
 #include <DLabel>
-#include <DWindowCloseButton>
+#include <DIconButton>
 
 #include <QList>
 #include <QPointF>
@@ -23,7 +23,7 @@ class QScreen;
  *
  * 编辑层的界面元素全部使用 DTK 原生控件：顶部“完成”工具条是独立的
  * DesktopEditToolbar 顶层 DBlurEffectWidget 窗口（只有那个小窗口是毛玻璃），
- * 本窗口只提供全屏输入层、组件外框、原生 DLabel 名标签和 DWindowCloseButton。
+ * 本窗口只提供全屏输入层和每个实例始终显示的 DLabel 名标签与红底 DIconButton。
  */
 class DesktopEditOverlay : public QWidget
 {
@@ -47,7 +47,6 @@ Q_SIGNALS:
     void removeRequested(const QString &id);
 
 protected:
-    void paintEvent(QPaintEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
@@ -57,11 +56,10 @@ protected:
 
 private:
     void setupLayerShell();
-    void setupChrome();
+    void rebuildChrome();
     QRect localRect(const QRect &globalRect) const;
     QPointF toGlobal(const QPointF &local) const;
     int widgetIndexAt(const QPoint &globalPos) const;
-    int activeWidgetIndex() const;
     void updateHover(const QPoint &globalPos);
     void updateChrome();
     void clampToScreen(QRect &rect) const;
@@ -74,8 +72,8 @@ private:
     QPointF m_dragOffset;
     bool m_writeWarned = false;
 
-    Dtk::Widget::DLabel *m_nameLabel = nullptr;
-    Dtk::Widget::DWindowCloseButton *m_closeButton = nullptr;
+    QList<Dtk::Widget::DLabel *> m_nameLabels;
+    QList<Dtk::Widget::DIconButton *> m_closeButtons;
 };
 
 #endif // DESKTOPEDITOVERLAY_H

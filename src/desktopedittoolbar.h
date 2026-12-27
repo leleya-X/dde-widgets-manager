@@ -7,7 +7,8 @@
 #include <DBlurEffectWidget>
 #include <DLabel>
 #include <DPlatformWindowHandle>
-#include <DSuggestButton>
+
+#include "iconbutton.h"
 
 class QScreen;
 
@@ -16,7 +17,7 @@ class QScreen;
  *
  * 这里是独立的顶层 DBlurEffectWidget 窗口（和右侧管理器面板完全相同的材质机制），
  * 窗口尺寸只有工具条本身，所以不会把整个编辑层/桌面都模糊掉。内部的提示文字、
- * “完成”按钮分别使用 DTK 原生 DLabel / DSuggestButton。
+ * “完成”按钮分别使用 DTK 原生 DLabel / 管理器同款 IconButton。
  */
 class DesktopEditToolbar : public Dtk::Widget::DBlurEffectWidget
 {
@@ -39,7 +40,7 @@ private:
 
     QScreen *m_screen = nullptr;
     Dtk::Widget::DLabel *m_label = nullptr;
-    Dtk::Widget::DSuggestButton *m_doneButton = nullptr;
+    IconButton *m_doneButton = nullptr;
     Dtk::Widget::DPlatformWindowHandle *m_windowHandle = nullptr;
     quint8 m_maskAlpha = 204;
     int m_radius = 12;
