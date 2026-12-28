@@ -38,9 +38,6 @@
 #include <QScopeGuard>
 #include <QStandardPaths>
 
-#include <csignal>
-#include <unistd.h>
-
 #include <DFontSizeManager>
 #include <DGuiApplicationHelper>
 #include <DPlatformTheme>
@@ -68,83 +65,156 @@ static QColor innerBorderColor = QColor(255, 255, 255, static_cast<int>(0.2 * 25
 #define ALPHA_OFFSET 10
 
 namespace {
-const QByteArray kFileReadEnv = QByteArrayLiteral("QML_XHR_ALLOW_FILE_READ=1");
+constexpr auto kWidgetServicePrefix = "dde-widget-";
+constexpr auto kWidgetServiceSuffix = ".service";
 
-struct ShellProcessInfo {
-    qint64 pid = 0;
-    QString pluginId;
-    QString instanceArgument;
-    bool canReadStateFile = false;
-};
-
-// 找出所有由本用户运行的 dde-shell 插件进程，并记录它们的插件 id 和实例参数
-QList<ShellProcessInfo> scanDdeShellProcesses()
+QString widgetUnitBase(const QString &instanceId)
 {
-    QList<ShellProcessInfo> result;
-    const QDir proc(QStringLiteral("/proc"));
-    const QStringList entries = proc.entryList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks);
-    const QByteArray argumentPrefixBytes = WidgetInstances::argumentPrefix().toUtf8();
-    for (const QString &entry : entries) {
-        bool isPid = false;
-        const qint64 pid = entry.toLongLong(&isPid);
-        if (!isPid)
-            continue;
-        if (QFileInfo(QStringLiteral("/proc/%1").arg(entry)).ownerId() != ::getuid())
-            continue;
+    return QStringLiteral("dde-widget-%1").arg(instanceId);
+}
 
-        QFile cmdFile(QStringLiteral("/proc/%1/cmdline").arg(entry));
-        if (!cmdFile.open(QIODevice::ReadOnly))
-            continue;
-        const QList<QByteArray> args = cmdFile.readAll().split('\0');
-        bool isDdeShell = false;
-        int pIndex = -1;
-        for (int i = 0; i < args.size(); ++i) {
-            if (args.at(i).endsWith("dde-shell"))
-                isDdeShell = true;
-            if (args.at(i) == "-p")
-                pIndex = i;
-        }
-        if (!isDdeShell || pIndex < 0 || pIndex + 1 >= args.size())
-            continue;
+QString widgetUnitService(const QString &instanceId)
+{
+    return widgetUnitBase(instanceId) + QLatin1String(kWidgetServiceSuffix);
+}
 
-        ShellProcessInfo info;
-        info.pid = pid;
-        info.pluginId = QString::fromLocal8Bit(args.at(pIndex + 1));
-        for (const QByteArray &arg : args) {
-            if (arg.startsWith(argumentPrefixBytes)) {
-                info.instanceArgument = QString::fromUtf8(arg);
-                break;
-            }
-        }
+bool runControlCommand(const QString &program,
+                       const QStringList &arguments,
+                       QByteArray *standardOutput = nullptr,
+                       QByteArray *standardError = nullptr)
+{
+    QProcess process;
+    QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+    environment.insert(QStringLiteral("LC_ALL"), QStringLiteral("C"));
+    process.setProcessEnvironment(environment);
+    process.start(program, arguments);
+    if (!process.waitForStarted(5000)) {
+        if (standardError)
+            *standardError = process.errorString().toLocal8Bit();
+        return false;
+    }
+    if (!process.waitForFinished(15000)) {
+        process.kill();
+        process.waitForFinished(2000);
+        if (standardError)
+            *standardError = QByteArrayLiteral("command timed out");
+        return false;
+    }
+    if (standardOutput)
+        *standardOutput = process.readAllStandardOutput();
+    if (standardError)
+        *standardError = process.readAllStandardError();
+    return process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0;
+}
 
-        QFile envFile(QStringLiteral("/proc/%1/environ").arg(entry));
-        if (!envFile.open(QIODevice::ReadOnly))
+bool runSystemctl(const QStringList &arguments,
+                  QByteArray *standardOutput = nullptr,
+                  QByteArray *standardError = nullptr)
+{
+    return runControlCommand(QStringLiteral("/usr/bin/systemctl"),
+                             QStringList{QStringLiteral("--user")} + arguments,
+                             standardOutput,
+                             standardError);
+}
+
+QHash<QString, QString> listWidgetUnits()
+{
+    QByteArray output;
+    QByteArray error;
+    if (!runSystemctl({QStringLiteral("list-units"),
+                       QStringLiteral("--type=service"),
+                       QStringLiteral("--all"),
+                       QStringLiteral("--no-legend"),
+                       QStringLiteral("--plain")},
+                      &output,
+                      &error)) {
+        qWarning().noquote() << "cannot list systemd widget services:"
+                             << QString::fromLocal8Bit(error).trimmed();
+        return {};
+    }
+
+    QHash<QString, QString> result;
+    const QString prefix = QLatin1String(kWidgetServicePrefix);
+    const QString suffix = QLatin1String(kWidgetServiceSuffix);
+    const QList<QByteArray> lines = output.split('\n');
+    for (const QByteArray &raw : lines) {
+        const QString line = QString::fromLocal8Bit(raw).simplified();
+        if (line.isEmpty())
             continue;
-        info.canReadStateFile = envFile.readAll().split('\0').contains(kFileReadEnv);
-        result.append(info);
+        const QStringList fields = line.split(QLatin1Char(' '));
+        if (fields.size() < 3)
+            continue;
+        const QString unit = fields.at(0);
+        if (!unit.startsWith(prefix) || !unit.endsWith(suffix))
+            continue;
+        const QString instanceId = unit.mid(prefix.size(), unit.size() - prefix.size() - suffix.size());
+        result.insert(instanceId, fields.at(2));
     }
     return result;
 }
 
-void terminateProcess(qint64 pid)
+void startWidgetService(const WidgetInstance &instance)
 {
-    if (::kill(static_cast<pid_t>(pid), SIGTERM) != 0)
-        qWarning() << "cannot terminate widget process" << pid;
+    QStringList arguments;
+    arguments << QStringLiteral("--user")
+              << QStringLiteral("--unit=%1").arg(widgetUnitBase(instance.id))
+              << QStringLiteral("--collect")
+              << QStringLiteral("--description=DDE widget %1").arg(instance.pluginId)
+              << QStringLiteral("--setenv=QML_XHR_ALLOW_FILE_READ=1")
+              << QStringLiteral("--setenv=DSG_APP_ID=org.deepin.dde.shell");
+
+    const QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+    const QStringList forwardedEnvironment = {
+        QStringLiteral("WAYLAND_DISPLAY"),
+        QStringLiteral("DISPLAY"),
+        QStringLiteral("XDG_RUNTIME_DIR"),
+        QStringLiteral("DBUS_SESSION_BUS_ADDRESS"),
+        QStringLiteral("XDG_CURRENT_DESKTOP"),
+        QStringLiteral("XDG_SESSION_TYPE"),
+        QStringLiteral("XDG_SESSION_DESKTOP"),
+        QStringLiteral("DESKTOP_SESSION"),
+        QStringLiteral("XDG_DATA_DIRS"),
+        QStringLiteral("XDG_CONFIG_DIRS"),
+        QStringLiteral("LANG"),
+        QStringLiteral("LANGUAGE"),
+        QStringLiteral("QT_QPA_PLATFORM"),
+        QStringLiteral("QT_WAYLAND_DISPLAY"),
+        QStringLiteral("QT_SCALE_FACTOR"),
+        QStringLiteral("QT_ENABLE_HIGHDPI_SCALING"),
+        QStringLiteral("HOME"),
+        QStringLiteral("PATH"),
+        QStringLiteral("USER"),
+        QStringLiteral("LOGNAME"),
+    };
+    for (const QString &name : forwardedEnvironment) {
+        const QString value = environment.value(name);
+        if (!value.isEmpty())
+            arguments << QStringLiteral("--setenv=%1=%2").arg(name, value);
+    }
+
+    arguments << QStringLiteral("--")
+              << QStringLiteral("/usr/bin/dde-shell")
+              << QStringLiteral("-p")
+              << instance.pluginId
+              << WidgetInstances::processArgument(instance);
+
+    // 失败单元会保留同名 unit 名，先清理；后续 systemd-run 才能重新创建。
+    runSystemctl({QStringLiteral("reset-failed"), widgetUnitService(instance.id)});
+
+    QByteArray error;
+    if (!runControlCommand(QStringLiteral("/usr/bin/systemd-run"), arguments, nullptr, &error)) {
+        qWarning().noquote() << "failed to start widget service"
+                             << widgetUnitService(instance.id)
+                             << QString::fromLocal8Bit(error).trimmed();
+        return;
+    }
+    qInfo() << "started widget service" << widgetUnitService(instance.id) << instance.pluginId;
 }
 
-void spawnWidgetInstance(const WidgetInstance &instance)
+void stopWidgetService(const QString &instanceId)
 {
-    QProcess proc;
-    proc.setProgram(QStringLiteral("/usr/bin/dde-shell"));
-    proc.setArguments(QStringList{QStringLiteral("-p"),
-                                  instance.pluginId,
-                                  WidgetInstances::processArgument(instance)});
-    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
-    env.insert(QStringLiteral("QML_XHR_ALLOW_FILE_READ"), QStringLiteral("1"));
-    env.insert(QStringLiteral("DSG_APP_ID"), QStringLiteral("org.deepin.dde.shell"));
-    proc.setProcessEnvironment(env);
-    if (!proc.startDetached())
-        qWarning() << "failed to start widget instance" << instance.id << instance.pluginId;
+    runSystemctl({QStringLiteral("stop"), widgetUnitService(instanceId)});
+    runSystemctl({QStringLiteral("reset-failed"), widgetUnitService(instanceId)});
 }
 } // namespace
 
@@ -183,7 +253,7 @@ MainWindow::MainWindow(QWidget *parent)
     installEventFilter(this);
     QTimer::singleShot(0, this, [this]() {
         migrateLegacyPlacements();
-        syncInstanceProcesses();
+        syncInstanceServices();
     });
 }
 
@@ -1032,16 +1102,16 @@ void MainWindow::installNewPlugin()
 
     // 更新已安装插件时，让该插件正在运行的实例用新 QML 重新加载
     if (hasInstances) {
-        for (const ShellProcessInfo &info : scanDdeShellProcesses()) {
-            if (componentIds.contains(info.pluginId))
-                terminateProcess(info.pid);
+        for (const WidgetInstance &instance : WidgetInstances::loadAll()) {
+            if (componentIds.contains(instance.pluginId))
+                stopWidgetService(instance.id);
         }
     }
 
     m_model->reload();
     if (hasInstances) {
         QTimer::singleShot(500, this, [this]() {
-            syncInstanceProcesses();
+            syncInstanceServices();
         });
     }
     qInfo() << "installed" << componentIds.size() << "plugin component(s) from" << selected;
@@ -1147,7 +1217,7 @@ void MainWindow::uninstallPlugin(const QString &pluginId)
         if (pluginIds.contains(instance.pluginId))
             WidgetInstances::remove(instance);
     }
-    syncInstanceProcesses();
+    syncInstanceServices();
     m_model->reload();
 
     if (!failedTarget.isEmpty()) {
@@ -1178,7 +1248,7 @@ bool MainWindow::addInstanceAt(ItemData *item, const QPoint &center)
         return false;
 
     qInfo() << "added widget instance" << instance.id << item->id << center;
-    spawnWidgetInstance(instance);
+    startWidgetService(instance);
     if (m_editMode)
         refreshEditOverlay();
     return true;
@@ -1203,7 +1273,7 @@ void MainWindow::removeInstance(const QString &instanceId)
     }
 
     qInfo() << "removed widget instance" << instanceId;
-    syncInstanceProcesses(); // 停掉该实例进程，并补齐其他缺失实例
+    syncInstanceServices(); // 停掉该实例的 systemd 服务，并补齐其他缺失实例
     if (m_editMode)
         refreshEditOverlay();
 }
@@ -1307,45 +1377,32 @@ void MainWindow::migrateLegacyPlacements()
     }
 }
 
-void MainWindow::syncInstanceProcesses()
+void MainWindow::syncInstanceServices()
 {
     const QList<WidgetInstance> instances = WidgetInstances::loadAll();
-    QHash<QString, WidgetInstance> instanceByArgument;
+    QHash<QString, WidgetInstance> instanceById;
     for (const WidgetInstance &instance : instances)
-        instanceByArgument.insert(WidgetInstances::processArgument(instance), instance);
+        instanceById.insert(instance.id, instance);
 
-    QSet<QString> managedPlugins;
-    for (ItemData *item : m_model->data())
-        managedPlugins.insert(item->id);
-    for (const WidgetInstance &instance : instances)
-        managedPlugins.insert(instance.pluginId);
-
-    QSet<QString> aliveArguments;
-    const QString argumentPrefix = WidgetInstances::argumentPrefix();
-    for (const ShellProcessInfo &info : scanDdeShellProcesses()) {
-        const bool managed = managedPlugins.contains(info.pluginId)
-                || info.instanceArgument.startsWith(argumentPrefix);
-        if (!managed)
-            continue;
-
-        const bool validInstance = !info.instanceArgument.isEmpty()
-                && info.canReadStateFile
-                && instanceByArgument.contains(info.instanceArgument);
-        if (!validInstance || aliveArguments.contains(info.instanceArgument)) {
-            // 旧版单实例进程（无实例参数/无读取权限）、已删除实例的残留进程、重复进程
-            qWarning() << "stopping stale widget process" << info.pid
-                       << info.pluginId << info.instanceArgument;
-            terminateProcess(info.pid);
-            continue;
+    const QHash<QString, QString> units = listWidgetUnits();
+    for (auto it = units.cbegin(); it != units.cend(); ++it) {
+        const QString instanceId = it.key();
+        const auto instanceIt = instanceById.constFind(instanceId);
+        const bool validInstance = instanceIt != instanceById.cend()
+                && itemForPlugin(instanceIt->pluginId);
+        if (!validInstance) {
+            qWarning() << "stopping stale widget service" << widgetUnitService(instanceId);
+            stopWidgetService(instanceId);
         }
-        aliveArguments.insert(info.instanceArgument);
     }
 
     for (const WidgetInstance &instance : instances) {
         if (!itemForPlugin(instance.pluginId))
             continue;
-        if (!aliveArguments.contains(WidgetInstances::processArgument(instance)))
-            spawnWidgetInstance(instance);
+        const QString state = units.value(instance.id);
+        if (state == QLatin1String("active") || state == QLatin1String("activating"))
+            continue;
+        startWidgetService(instance);
     }
 }
 
@@ -1357,7 +1414,7 @@ void MainWindow::setEditMode(bool on)
     m_editButton->setText(on ? tr("退出编辑") : tr("编辑模式"));
 
     if (on) {
-        syncInstanceProcesses();
+        syncInstanceServices();
         createEditOverlays();
         hideAni(); // 收起管理器，露出桌面编辑层（与 KDE 桌面编辑模式一致）
     } else {

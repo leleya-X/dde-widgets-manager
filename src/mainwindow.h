@@ -202,7 +202,7 @@ private:
     bool addInstanceAt(ItemData *item, const QPoint &center);
     void removeInstance(const QString &instanceId);
     void migrateLegacyPlacements();
-    void syncInstanceProcesses();
+    void syncInstanceServices();
     void setEditMode(bool on);
     void createEditOverlays();
     void destroyEditOverlays();

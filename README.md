@@ -86,9 +86,10 @@ deb 包把小U同学（UOS AI）的系统默认技能 `dde-plugin-creator` 安�
 - **拖拽放置 / 多实例**：按住卡片拖出面板，松开鼠标时在落点**新建一个**小组件实例；
   同一插件类型可以多次拖出，得到多个互相独立的小组件（对应 KDE 可重复添加同一个
   插件）。每个实例有独立 UUID 和状态文件
-  `~/.config/dde-plugin-manager/instances/<uuid>.json`，管理器以
+  `~/.config/dde-plugin-manager/instances/<uuid>.json`；实例由 systemd 用户服务
+  `dde-widget-<uuid>.service` 托管，服务通过
   `dde-shell -p <pluginId> dde-plugin-manager-instance=file:///.../<uuid>.json`
-  启动该实例的进程，实例之间互不影响。
+  运行，实例之间互不影响。
   从卡片开始拖动时右侧栏位立即收起；放下插件（或取消拖拽）后重新展开，拖放释放
   本身不会触发失焦/外部点击自动隐藏。
 - **编辑模式（对标 KDE Plasma 桌面编辑模式）**：点击标题栏“编辑模式”后管理器隐藏，
@@ -131,11 +132,14 @@ deb 包把小U同学（UOS AI）的系统默认技能 `dde-plugin-creator` 安�
   `/usr/lib/<arch>/dde-file-manager/plugins/extensions/`）。在桌面空白处右键
   会出现无图标的“编辑小组件”，点击后启动或显示管理器主界面。扩展由
   dde-file-manager 加载，安装/更新后需要重启桌面进程或重新登录才会出现。
-- **生命周期**：管理器启动时（登录自启动 `--hidden`）扫描实例目录，为每个实例补齐
-  `dde-shell -p` 进程（带该实例的状态文件参数和 `QML_XHR_ALLOW_FILE_READ=1`）；
-  只会清理属于受管插件、但缺少实例参数/读取权限/对应实例文件的残留进程，不会重启
-  仍有效的实例。没有实例的插件类型不会启动。插件安装脚本不再写插件自启动，
-  **所有桌面插件实例只由本管理器创建/启动**。
+- **生命周期**：管理器启动时（登录自启动 `--hidden`）只同步实例状态与 systemd
+  用户服务：为缺少服务的实例创建 `dde-widget-<uuid>.service` 并交给 systemd
+  托管，删除实例时停止对应服务；管理器自身不再直接持有、扫描或终止 `dde-shell`
+  子进程。服务由 `systemd-run --user` 创建，运行
+  `dde-shell -p <pluginId> dde-plugin-manager-instance=...`，并注入
+  `QML_XHR_ALLOW_FILE_READ=1`。没有实例的插件类型不会启动。插件安装脚本不写插件
+  自启动，桌面组件进程由系统服务托管。管理器退出后这些服务仍由 systemd 运行，
+  下次启动只同步缺少或多余的实例服务。
 - **插件包要求**：第三方桌面插件的 `metadata.json` 不要使用
   `Category: DDE`。dde-shell 的 `-C DDE` 服务会把该分类的 root 插件当作系统 applet
   自动加载，绕过管理器生命周期（旧版 demo 因此出现不受管理的实例，并因缺少
@@ -166,12 +170,12 @@ deb 包把小U同学（UOS AI）的系统默认技能 `dde-plugin-creator` 安�
   插件 QML 从 `Qt.application.arguments` 中取出 `dde-plugin-manager-instance=` 参数
   （file URL）用 XMLHttpRequest 读取，每 30 ms 应用一次；未带该参数时插件应保持
   隐藏且不读文件（demo 已这样实现），避免被其他入口加载成不受管理的窗口。读取需要
-  `QML_XHR_ALLOW_FILE_READ=1`，管理器启动插件时会设置。
+  `QML_XHR_ALLOW_FILE_READ=1`，由创建实例服务时的 systemd-run 设置。
 - **旧数据迁移**：首次启动会把插件目录里的旧单实例 `placement.json` 迁移为一个实例
   状态文件，并把旧文件改名为 `placement.json.migrated`。
 - **D-Bus 管理接口**：`Toggle` / `Show` / `Hide`、`SetEditMode(bool)`、
   `AddInstance(pluginId, x, y)`（x/y 为中心，逻辑像素）、
-  `RemoveInstance(instanceId)`（关闭对应进程并删除状态文件）。
+  `RemoveInstance(instanceId)`（停止对应 systemd 实例服务并删除状态文件）。
 
 ## 界面与行为
 

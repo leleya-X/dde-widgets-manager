@@ -1,3 +1,13 @@
+dde-plugin-manager (1.0.11) unstable; urgency=medium
+
+  * Delegate widget instance process lifecycles to systemd user services:
+    each instance runs as a transient dde-widget-<uuid>.service using
+    dde-shell -p instead of being spawned and tracked by the manager.
+  * Remove the manager's /proc process discovery and direct shell process
+    spawn/terminate logic; instance state remains under the manager.
+
+ -- Deepin Plugin Research Contributors <lux1122@localhost>  Mon, 28 Dec 2026 19:10:00 +0800
+
 dde-plugin-manager (1.0.10) unstable; urgency=medium
 
   * Recognize system-level widget plugins as package-provided; clicking

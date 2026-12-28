@@ -175,7 +175,7 @@ Window {
 
 ### 宿主实例协议
 
-管理器启动每个实例时传入：
+系统实例服务启动每个实例时传入：
 
 ```
 dde-plugin-manager-instance=file:///.../<uuid>.json
@@ -198,7 +198,8 @@ QML 应从 `Qt.application.arguments` 中找到该参数，定时读取状态文
 - `x` / `y` 是组件外框中心，单位是逻辑像素。
 - `width` / `height` 是当前尺寸；编辑模式拖动、缩放会更新它们。
 - `config` 是按实例保存的配置对象，结构由 `settings.json` 的 group 路径决定。
-- QML 读取状态需要 `QML_XHR_ALLOW_FILE_READ=1`，管理器启动实例时会设置。
+- QML 读取状态需要 `QML_XHR_ALLOW_FILE_READ=1`，由创建实例服务时的 systemd-run
+  设置。
 - 没有 `dde-plugin-manager-instance=` 参数时应保持隐藏且不读取任何文件。
 
 示例读取逻辑：

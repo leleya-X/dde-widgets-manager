@@ -231,7 +231,7 @@ Window {
 
 ### 实例状态协议
 
-管理器启动每个实例时传入一个普通位置参数：
+系统实例服务启动每个实例时传入一个普通位置参数：
 
 ```
 dde-plugin-manager-instance=file:///.../<uuid>.json
@@ -254,7 +254,8 @@ QML 从 `Qt.application.arguments` 中找到该参数，定时读取状态文件
 - `x` / `y`：组件外框中心的逻辑像素坐标。
 - `width` / `height`：当前尺寸。
 - `config`：按实例保存的配置对象。
-- 读取状态文件依赖 `QML_XHR_ALLOW_FILE_READ=1`，由管理器启动实例时设置。
+- 读取状态文件依赖 `QML_XHR_ALLOW_FILE_READ=1`，由创建实例服务时的
+  `systemd-run` 设置。
 - 没有 `dde-plugin-manager-instance=` 参数时，插件应保持隐藏且不读取任何文件。
 
 插件 QML 应把状态文件中的 `width`/`height` 应用到窗口，并根据中心点更新层壳窗口位置，才能让管理器的编辑拖动和缩放生效。
