@@ -158,8 +158,8 @@ dde-plugin-manager --edit    # 直接进入桌面小组件编辑模式
 QML 根窗口应保持透明；是否需要接收鼠标输入决定窗口标志和所在的层：
 
 ```qml
-import org.deepin.ds 1.0
-import org.deepin.dtk 1.0 as D
+import org.deepin.ds
+import org.deepin.dtk as D
 
 Window {
     // 交互型组件（按钮/开关/面板）：不要加 WindowTransparentForInput

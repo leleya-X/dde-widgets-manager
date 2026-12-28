@@ -197,8 +197,8 @@ config.clock.display.showSeconds
 
 ```qml
 import QtQuick
-import org.deepin.ds 1.0
-import org.deepin.dtk 1.0 as D
+import org.deepin.ds
+import org.deepin.dtk as D
 
 Window {
     flags: Qt.FramelessWindowHint

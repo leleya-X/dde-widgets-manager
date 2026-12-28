@@ -79,7 +79,7 @@ def validate(pkg_dir: Path) -> list[str]:
     if url_file and url_file.suffix.lower() == ".qml":
         text = url_file.read_text(encoding="utf-8", errors="ignore")
         if "org.deepin.ds" not in text:
-            errors.append(f"{url_file.name}: missing 'import org.deepin.ds 1.0'")
+            errors.append(f"{url_file.name}: missing 'import org.deepin.ds'")
         if "hostManaged" not in text or "hostState" not in text:
             errors.append(f"{url_file.name}: missing hostManaged/hostState injection protocol")
 
