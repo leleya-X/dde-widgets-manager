@@ -150,7 +150,9 @@ dde-plugin-manager --edit    # 直接进入桌面小组件编辑模式
 
 ### QML 窗口
 
-插件以 `dde-shell -p <插件Id>` 启动，在没有管理器实例参数时应保持隐藏。
+组件由常驻在 `dde-shell@DDE` 中的 `org.deepin.ds.widgetshost` 宿主加载。宿主通过
+`DPluginLoader`/`DApplet`/`DQmlEngine` 为每个实例创建一个独立窗口，并在根对象创建
+后注入本实例状态。没有 `hostManaged`/`hostState` 且没有旧实例参数的窗口应保持隐藏。
 QML 根窗口应保持透明；是否需要接收鼠标输入决定窗口标志和所在的层：
 
 ```qml
@@ -175,13 +177,16 @@ Window {
 
 ### 宿主实例协议
 
-系统实例服务启动每个实例时传入：
+宿主为每个实例创建一个 `DAppletData`（包含唯一实例 ID），通过 QML 根对象上的两个
+属性传递状态：
 
-```
-dde-plugin-manager-instance=file:///.../<uuid>.json
+```qml
+property bool hostManaged: false
+property var hostState: ({})
 ```
 
-QML 应从 `Qt.application.arguments` 中找到该参数，定时读取状态文件并应用：
+宿主创建根窗口后会设置 `hostManaged = true` 和 `hostState`，并在实例状态文件变化时
+更新 `hostState`。`hostState` 的字段为：
 
 ```json
 {
@@ -198,13 +203,18 @@ QML 应从 `Qt.application.arguments` 中找到该参数，定时读取状态文
 - `x` / `y` 是组件外框中心，单位是逻辑像素。
 - `width` / `height` 是当前尺寸；编辑模式拖动、缩放会更新它们。
 - `config` 是按实例保存的配置对象，结构由 `settings.json` 的 group 路径决定。
-- QML 读取状态需要 `QML_XHR_ALLOW_FILE_READ=1`，由创建实例服务时的 systemd-run
-  设置。
-- 没有 `dde-plugin-manager-instance=` 参数时应保持隐藏且不读取任何文件。
+- 宿主方式不需要 `QML_XHR_ALLOW_FILE_READ`，也不需要 QML 访问文件。
+- 兼容旧版 `dde-shell -p <插件Id> dde-plugin-manager-instance=file:///...` 时，可从
+  `Qt.application.arguments` 读取参数并用 XMLHttpRequest 读取状态文件；该旧方式需要
+  `QML_XHR_ALLOW_FILE_READ=1`。
+- 没有 `hostManaged`/`hostState` 且没有 `dde-plugin-manager-instance=` 参数时，
+  组件应保持隐藏且不读取任何文件。
 
 示例读取逻辑：
 
 ```qml
+property bool hostManaged: false
+property var hostState: ({})
 readonly property string instancePrefix: "dde-plugin-manager-instance="
 readonly property string stateUrl: {
     var args = Qt.application.arguments
@@ -214,8 +224,21 @@ readonly property string stateUrl: {
     }
     return ""
 }
-readonly property bool managerManaged: stateUrl.length > 0
+readonly property bool managerManaged: hostManaged || stateUrl.length > 0
 visible: managerManaged
+
+function readPlacement() {
+    if (hostManaged)
+        return hostState
+    if (stateUrl.length === 0)
+        return null
+    var xhr = new XMLHttpRequest()
+    xhr.open("GET", root.stateUrl, false)
+    xhr.send()
+    if (xhr.status !== 200)
+        return null
+    return JSON.parse(xhr.responseText)
+}
 ```
 
 要让拖动和缩放真正生效，QML 必须把状态文件中的 `width` / `height` 应用到窗口，
@@ -293,8 +316,8 @@ tar -czf my-widget.tar.gz org.example.mywidget/
 
 - **插件没有出现在管理器**：检查目录名与 `Id` 是否一致；是否使用了
   `org.deepin.ds.*` / `org.deepin.dde.*` 前缀；`Url` 指向的 QML 是否存在。
-- **插件拖出后看不到窗口**：实例未带
-  `dde-plugin-manager-instance=...` 参数时插件会隐藏；确认是由管理器创建的实例。
+- **插件拖出后看不到窗口**：根窗口应声明 `hostManaged`/`hostState`，并兼容旧
+  `dde-plugin-manager-instance=...` 参数；确认是由管理器/宿主创建的实例。
 - **拖动/缩放后窗口没变化**：QML 必须读取并应用状态文件中的 `x`/`y`/`width`/
   `height`；插件自身没有编辑逻辑。
 - **配置不生效**：检查 `settings.json` 的 group 路径是否与 QML 读取的 `config`

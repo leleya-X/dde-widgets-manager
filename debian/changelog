@@ -1,3 +1,14 @@
+dde-plugin-manager (1.0.12) unstable; urgency=medium
+
+  * Move widget rendering into a resident dde-shell host plugin loaded by
+    dde-shell@DDE. The manager now only manages widget packages and instance
+    state files; it no longer starts or tracks per-instance dde-shell
+    processes.
+  * Add hostManaged/hostState injection support to the bundled widget QML
+    protocol and install the host plugin package under dde-shell.
+
+ -- Deepin Plugin Research Contributors <lux1122@localhost>  Mon, 28 Dec 2026 20:05:00 +0800
+
 dde-plugin-manager (1.0.11) unstable; urgency=medium
 
   * Delegate widget instance process lifecycles to systemd user services:

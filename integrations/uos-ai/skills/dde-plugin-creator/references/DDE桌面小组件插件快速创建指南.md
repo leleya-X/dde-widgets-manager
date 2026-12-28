@@ -59,17 +59,17 @@
 
 ## 3. QML 入口
 
-插件由以下命令启动：
-
-```
-dde-shell -p <插件Id> dde-plugin-manager-instance=file:///.../<uuid>.json
-```
+插件由常驻在 `dde-shell@DDE` 中的 `org.deepin.ds.widgetshost` 宿主加载。宿主通过
+`DPluginLoader`/`DApplet`/`DQmlEngine` 为每个实例创建独立窗口，并在根窗口上注入
+`hostManaged` 和 `hostState` 属性。
 
 QML 必须做三件事：
 
-1. 从 `Qt.application.arguments` 中读取 `dde-plugin-manager-instance=file://....json`。
-2. 没有该参数时保持隐藏，不读取任何文件。
-3. 读取实例状态文件中的 `x`、`y`、`width`、`height` 和 `config` 并应用。
+1. 声明 `hostManaged` 和 `hostState` 属性，并把 `hostState` 中的 `x`、`y`、`width`、
+   `height`、`config` 应用到窗口。
+2. 没有 `hostManaged` 且没有旧实例参数时保持隐藏，不读取任何文件。
+3. 兼容旧 `dde-shell -p` 启动方式时，从 `Qt.application.arguments` 读取
+   `dde-plugin-manager-instance=file://....json`；宿主方式不需要文件访问。
 
 最小结构示例：
 
@@ -89,6 +89,8 @@ Window {
          | Qt.WindowTransparentForInput
          | Qt.WindowDoesNotAcceptFocus
 
+    property bool hostManaged: false
+    property var hostState: ({})
     readonly property string instancePrefix: "dde-plugin-manager-instance="
     readonly property string stateUrl: {
         var args = Qt.application.arguments
@@ -98,38 +100,46 @@ Window {
         }
         return ""
     }
-    readonly property bool managerManaged: stateUrl.length > 0
+    readonly property bool managerManaged: hostManaged || stateUrl.length > 0
     visible: managerManaged
     property real posX: -1
     property real posY: -1
     readonly property bool hasPlacement: posX >= 0 && posY >= 0
 
-    function loadPlacement() {
+    function readPlacement() {
+        if (hostManaged)
+            return hostState
         if (stateUrl.length === 0)
-            return
+            return null
         var xhr = new XMLHttpRequest()
         try {
             xhr.open("GET", root.stateUrl, false)
             xhr.send()
-            if (xhr.status === 200) {
-                var p = JSON.parse(xhr.responseText)
-                var w = root.width
-                var h = root.height
-                if (typeof p.width === "number" && p.width > 0)
-                    w = Math.round(p.width)
-                if (typeof p.height === "number" && p.height > 0)
-                    h = Math.round(p.height)
-                if (w !== root.width) root.width = w
-                if (h !== root.height) root.height = h
-                if (typeof p.x === "number" && typeof p.y === "number") {
-                    var nx = Math.max(0, Math.round(p.x - w / 2))
-                    var ny = Math.max(0, Math.round(p.y - h / 2))
-                    if (nx !== posX) posX = nx
-                    if (ny !== posY) posY = ny
-                }
-                // 读取 p.config，例如 p.config.mywidget.general.showHint
-            }
+            if (xhr.status === 200)
+                return JSON.parse(xhr.responseText)
         } catch (e) { }
+        return null
+    }
+
+    function loadPlacement() {
+        var p = readPlacement()
+        if (!p)
+            return
+        var w = root.width
+        var h = root.height
+        if (typeof p.width === "number" && p.width > 0)
+            w = Math.round(p.width)
+        if (typeof p.height === "number" && p.height > 0)
+            h = Math.round(p.height)
+        if (w !== root.width) root.width = w
+        if (h !== root.height) root.height = h
+        if (typeof p.x === "number" && typeof p.y === "number") {
+            var nx = Math.max(0, Math.round(p.x - w / 2))
+            var ny = Math.max(0, Math.round(p.y - h / 2))
+            if (nx !== posX) posX = nx
+            if (ny !== posY) posY = ny
+        }
+        // 读取 p.config，例如 p.config.mywidget.general.showHint
     }
 
     Timer {
@@ -198,7 +208,8 @@ Window {
 }
 ```
 
-读取状态依赖环境变量 `QML_XHR_ALLOW_FILE_READ=1`，管理器启动实例时会设置。
+宿主方式直接读取 `hostState`，不需要 `QML_XHR_ALLOW_FILE_READ`。旧
+`dde-shell -p` 方式的 XMLHttpRequest 读取状态文件才需要该环境变量。
 
 ## 4. settings.json
 
@@ -301,8 +312,8 @@ tar -czf org.example.mywidget-1.0.tar.gz -C ./widgets org.example.mywidget
 ## 8. 常见错误
 
 - **插件不出现**：检查目录名与 `Id`、system 前缀、`Category: DesktopWidget`。
-- **拖出后看不到**：没有 `dde-plugin-manager-instance=...` 参数时 QML 必须隐藏；
-  实例只能由管理器创建。
+- **拖出后看不到**：根窗口缺少 `hostManaged`/`hostState` 属性，或没有旧
+  `dde-plugin-manager-instance=...` 参数时 QML 必须隐藏；实例只能由管理器/宿主创建。
 - **按钮无法点击**：检查是否误用了 `WindowTransparentForInput`，交互插件必须放在
   `LayerButtom` 并允许鼠标输入。
 - **拖动/缩放不跟手**：QML 没有把状态文件中的 `width`/`height` 应用到窗口。

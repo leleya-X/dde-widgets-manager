@@ -17,7 +17,7 @@ set(DTK_VERSION_MAJOR 6)
 
 find_package(PkgConfig REQUIRED)
 find_package(Dtk${DTK_VERSION_MAJOR} COMPONENTS Widget Core Tools REQUIRED)
-find_package(Qt${QT_VERSION_MAJOR} COMPONENTS Core Gui Widgets DBus WaylandClient REQUIRED)
+find_package(Qt${QT_VERSION_MAJOR} COMPONENTS Core Gui Widgets DBus WaylandClient Qml Quick REQUIRED)
 find_package(DDEShell REQUIRED)
 find_package(ECM REQUIRED NO_MODULE)
 pkg_check_modules(DFMEXTENSION REQUIRED IMPORTED_TARGET dfm-extension)
@@ -83,3 +83,5 @@ target_link_libraries(dde-plugin-manager-dfm-extension PRIVATE
 install(TARGETS dde-plugin-manager DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(TARGETS dde-plugin-manager-dfm-extension
         LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}/dde-file-manager/plugins/extensions)
+
+add_subdirectory(host)

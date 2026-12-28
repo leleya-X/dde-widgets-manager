@@ -17,6 +17,12 @@ install: build
 	install -d $(PKGDIR)/usr/lib/$(MULTIARCH)/dde-file-manager/plugins/extensions
 	install -m 644 build/deb/libdde-plugin-manager-dfm-extension.so \
 		$(PKGDIR)/usr/lib/$(MULTIARCH)/dde-file-manager/plugins/extensions/
+	install -d $(PKGDIR)/usr/lib/$(MULTIARCH)/dde-shell
+	install -m 755 build/deb/plugins/org.deepin.ds.widgetshost.so \
+		$(PKGDIR)/usr/lib/$(MULTIARCH)/dde-shell/
+	install -d $(PKGDIR)/usr/share/dde-shell/org.deepin.ds.widgetshost
+	install -m 644 build/deb/packages/org.deepin.ds.widgetshost/metadata.json \
+		$(PKGDIR)/usr/share/dde-shell/org.deepin.ds.widgetshost/metadata.json
 	install -d $(PKGDIR)/usr/share/applications
 	install -m 644 debian/dde-plugin-manager.desktop $(PKGDIR)/usr/share/applications/dde-plugin-manager.desktop
 	install -d $(PKGDIR)/etc/xdg/autostart

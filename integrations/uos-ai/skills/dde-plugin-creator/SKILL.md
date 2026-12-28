@@ -24,13 +24,15 @@ description: DDE 桌面小组件插件创建。当用户想创建、修改、生
 - `Id` 不能以 `org.deepin.ds.` 或 `org.deepin.dde.` 开头。
 - `Category` 必须是 `DesktopWidget`，不能是 `DDE`。
 - `Url` 指向 QML 入口文件（通常是 `main.qml`）。
-- QML 从 `Qt.application.arguments` 接收 `dde-plugin-manager-instance=file://...json`；
-  没有该参数时窗口必须隐藏。
-- QML 每 30 ms 左右读取状态文件，应用 `x/y/width/height`；`x/y` 是中心点。
+- QML 根窗口声明 `hostManaged` / `hostState`，由 dde-shell 中的常驻宿主注入当前实例
+  状态；没有这两个属性且没有旧实例参数时窗口必须隐藏。
+- 宿主方式每 30 ms 左右应用 `hostState` 的 `x/y/width/height`；`x/y` 是中心点。
+- 兼容旧 `dde-shell -p` 方式时，QML 可从 `Qt.application.arguments` 接收
+  `dde-plugin-manager-instance=file://...json` 并读取状态文件。
 - 拖动、缩放、编辑模式由 dde-plugin-manager 完成，QML 不写编辑逻辑。
 - 显示型组件使用 `WindowTransparentForInput` + `LayerBackground`；
   按钮/开关/面板等交互型组件去掉该 flag，使用 `LayerButtom`。
-- 状态文件读取需要管理器设置的 `QML_XHR_ALLOW_FILE_READ=1`。
+- 宿主方式不需要 `QML_XHR_ALLOW_FILE_READ`；只有旧文件读取方式需要。
 
 详细规范见 `references/DDE桌面小组件插件快速创建指南.md`。
 

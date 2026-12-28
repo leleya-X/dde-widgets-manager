@@ -29,10 +29,10 @@ struct WidgetInstance
 
 namespace WidgetInstances {
 
-// 传给 `dde-shell -p <pluginId>` 的附加位置参数前缀：
+// 旧版 `dde-shell -p <pluginId>` 启动方式使用的附加位置参数前缀：
 //   dde-plugin-manager-instance=file:///path/to/<instance>.json
-// 参数是普通位置参数（不是 -- 选项），dde-shell 会忽略，QML 从
-// Qt.application.arguments 里取用。
+// 新宿主模式改用 QML 根对象上的 hostManaged/hostState 注入；该参数保留给
+// 兼容旧组件和手工调试，dde-shell 会忽略，QML 可从 Qt.application.arguments 取用。
 inline QString argumentPrefix() { return QStringLiteral("dde-plugin-manager-instance="); }
 
 // 用户实例目录：~/.config/dde-plugin-manager/instances

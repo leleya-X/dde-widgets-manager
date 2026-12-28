@@ -83,8 +83,8 @@ def validate(pkg_dir: Path) -> list[str]:
         text = url_file.read_text(encoding="utf-8", errors="ignore")
         if "org.deepin.ds" not in text:
             errors.append(f"{url_file.name}: missing 'import org.deepin.ds 1.0'")
-        if "dde-plugin-manager-instance=" not in text:
-            errors.append(f"{url_file.name}: missing dde-plugin-manager-instance protocol")
+        if "hostManaged" not in text or "hostState" not in text:
+            errors.append(f"{url_file.name}: missing hostManaged/hostState injection protocol")
 
     settings_file = pkg_dir / "settings.json"
     if settings_file.is_file():

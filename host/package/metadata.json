@@ -1,0 +1,8 @@
+{
+    "Plugin": {
+        "Version": "1.0",
+        "Id": "org.deepin.ds.widgetshost",
+        "ContainmentType": "Panel",
+        "Category": "DDE"
+    }
+}

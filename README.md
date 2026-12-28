@@ -86,10 +86,10 @@ deb 包把小U同学（UOS AI）的系统默认技能 `dde-plugin-creator` 安�
 - **拖拽放置 / 多实例**：按住卡片拖出面板，松开鼠标时在落点**新建一个**小组件实例；
   同一插件类型可以多次拖出，得到多个互相独立的小组件（对应 KDE 可重复添加同一个
   插件）。每个实例有独立 UUID 和状态文件
-  `~/.config/dde-plugin-manager/instances/<uuid>.json`；实例由 systemd 用户服务
-  `dde-widget-<uuid>.service` 托管，服务通过
-  `dde-shell -p <pluginId> dde-plugin-manager-instance=file:///.../<uuid>.json`
-  运行，实例之间互不影响。
+  `~/.config/dde-plugin-manager/instances/<uuid>.json`；实例窗口由常驻在现有
+  `dde-shell@DDE` 进程中的 `org.deepin.ds.widgetshost` 宿主插件创建，实例之间
+  通过不同的 `DAppletData` 和状态文件互不影响。管理器不再为实例启动
+  `dde-shell` 或 systemd 服务。
   从卡片开始拖动时右侧栏位立即收起；放下插件（或取消拖拽）后重新展开，拖放释放
   本身不会触发失焦/外部点击自动隐藏。
 - **编辑模式（对标 KDE Plasma 桌面编辑模式）**：点击标题栏“编辑模式”后管理器隐藏，
@@ -132,14 +132,19 @@ deb 包把小U同学（UOS AI）的系统默认技能 `dde-plugin-creator` 安�
   `/usr/lib/<arch>/dde-file-manager/plugins/extensions/`）。在桌面空白处右键
   会出现无图标的“编辑小组件”，点击后启动或显示管理器主界面。扩展由
   dde-file-manager 加载，安装/更新后需要重启桌面进程或重新登录才会出现。
-- **生命周期**：管理器启动时（登录自启动 `--hidden`）只同步实例状态与 systemd
-  用户服务：为缺少服务的实例创建 `dde-widget-<uuid>.service` 并交给 systemd
-  托管，删除实例时停止对应服务；管理器自身不再直接持有、扫描或终止 `dde-shell`
-  子进程。服务由 `systemd-run --user` 创建，运行
-  `dde-shell -p <pluginId> dde-plugin-manager-instance=...`，并注入
-  `QML_XHR_ALLOW_FILE_READ=1`。没有实例的插件类型不会启动。插件安装脚本不写插件
-  自启动，桌面组件进程由系统服务托管。管理器退出后这些服务仍由 systemd 运行，
-  下次启动只同步缺少或多余的实例服务。
+- **生命周期**：管理器启动时（登录自启动 `--hidden`）只维护实例状态文件；管理器
+  退出后，常驻宿主仍由 dde-shell 持有，组件继续显示。管理器不再直接持有、扫描、
+  启动或终止任何 `dde-shell` 子进程。
+- **常驻宿主插件**：管理器包同时安装 `org.deepin.ds.widgetshost` 到
+  `/usr/lib/<arch>/dde-shell/` 和 `/usr/share/dde-shell/`，该插件使用
+  `Category: DDE`，由现有 `dde-shell@DDE.service` 加载。宿主读取实例状态文件，
+  通过 `DPluginLoader`、`DApplet` 和 `DQmlEngine` 为每个实例创建完整的 DApplet，
+  并周期扫描组件包目录；新增/更新实例或组件包不需要重启 dde-shell。宿主提供
+  `org.deepin.dde.WidgetsHost1` 的 `listHosted()` D-Bus 方法用于诊断。
+- **安装/升级后重启一次**：宿主插件本身只在 dde-shell 启动时被发现，因此首次
+  安装或升级管理器包后需要重启一次 `dde-shell@DDE.service` 或重新登录。之后
+  组件包和实例的热增删由宿主处理。升级自旧 systemd 版本时，管理器在检测到宿主
+  已加载后会停止遗留的 `dde-widget-*` 单元，避免旧进程和新宿主重复显示。
 - **插件包要求**：第三方桌面插件的 `metadata.json` 不要使用
   `Category: DDE`。dde-shell 的 `-C DDE` 服务会把该分类的 root 插件当作系统 applet
   自动加载，绕过管理器生命周期（旧版 demo 因此出现不受管理的实例，并因缺少
@@ -167,15 +172,16 @@ deb 包把小U同学（UOS AI）的系统默认技能 `dde-plugin-creator` 安�
   `x`/`y` 是中心（逻辑像素），`width`/`height` 是当前外框尺寸（编辑模式
   拖动/缩放时会更新），`config` 预留给按实例配置。管理器用 QSaveFile 原子更新
   位置/尺寸并保留其他字段。
-  插件 QML 从 `Qt.application.arguments` 中取出 `dde-plugin-manager-instance=` 参数
-  （file URL）用 XMLHttpRequest 读取，每 30 ms 应用一次；未带该参数时插件应保持
-  隐藏且不读文件（demo 已这样实现），避免被其他入口加载成不受管理的窗口。读取需要
-  `QML_XHR_ALLOW_FILE_READ=1`，由创建实例服务时的 systemd-run 设置。
+  插件 QML 在宿主模式下通过属性 `hostManaged=true`、`hostState`（当前状态对象）
+  读取；兼容旧 `dde-shell -p` 启动方式时，仍可从 `Qt.application.arguments` 中
+  取出 `dde-plugin-manager-instance=` 参数（file URL）用 XMLHttpRequest 读取。
+  未带宿主属性且未带该参数时插件应保持隐藏且不读文件。旧方式读取需要
+  `QML_XHR_ALLOW_FILE_READ=1`；宿主方式不需要。
 - **旧数据迁移**：首次启动会把插件目录里的旧单实例 `placement.json` 迁移为一个实例
   状态文件，并把旧文件改名为 `placement.json.migrated`。
 - **D-Bus 管理接口**：`Toggle` / `Show` / `Hide`、`SetEditMode(bool)`、
   `AddInstance(pluginId, x, y)`（x/y 为中心，逻辑像素）、
-  `RemoveInstance(instanceId)`（停止对应 systemd 实例服务并删除状态文件）。
+  `RemoveInstance(instanceId)`（删除状态文件，宿主自动销毁对应窗口）。
 
 ## 界面与行为
 
@@ -222,8 +228,9 @@ libdde-shell-dev libdfm-extension-dev libgio-qt-dev extra-cmake-modules cmake pk
   需要读取并应用这些字段，否则宿主外框与实际窗口会不同步（旧版 demo 不兼容，
   应升级）。`Plugin.Width` / `Plugin.Height` 只是新实例的初始尺寸
 - 跨屏拖动暂不支持（管理器把实例限制在当前屏内）
-- 插件 QML 需要读取 `Qt.application.arguments` 中的
-  `dde-plugin-manager-instance=...` 参数才显示；旧版 demo 不兼容，应升级
+- 插件 QML 需要支持宿主注入的 `hostManaged`/`hostState`（并可兼容
+  `Qt.application.arguments` 中的旧 `dde-plugin-manager-instance=...` 参数）才显示；
+  旧版 demo 不兼容，应升级
 - 未包含多语言翻译（沿用源项目 tr() 占位，未生成 qm）
 
 ## License

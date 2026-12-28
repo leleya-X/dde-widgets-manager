@@ -24,8 +24,6 @@
 #include <QGuiApplication>
 #include <QPropertyAnimation>
 #include <QSequentialAnimationGroup>
-#include <QProcess>
-#include <QProcessEnvironment>
 #include <QFile>
 #include <QFileInfo>
 #include <QDir>
@@ -37,6 +35,10 @@
 #include <QMessageBox>
 #include <QScopeGuard>
 #include <QStandardPaths>
+#include <QProcess>
+#include <QDBusConnection>
+#include <QDBusConnectionInterface>
+#include <QDBusServiceWatcher>
 
 #include <DFontSizeManager>
 #include <DGuiApplicationHelper>
@@ -65,158 +67,48 @@ static QColor innerBorderColor = QColor(255, 255, 255, static_cast<int>(0.2 * 25
 #define ALPHA_OFFSET 10
 
 namespace {
-constexpr auto kWidgetServicePrefix = "dde-widget-";
-constexpr auto kWidgetServiceSuffix = ".service";
+constexpr auto kWidgetHostService = "org.deepin.dde.WidgetsHost1";
+constexpr auto kLegacyWidgetServicePrefix = "dde-widget-";
 
-QString widgetUnitBase(const QString &instanceId)
+// 旧版本把每个实例交给 dde-widget-<uuid>.service 托管。迁移到常驻宿主后，
+// 这些遗留单元会成为重复窗口；只在常驻宿主已经出现时清理，避免在宿主尚未
+// 加载时把旧组件全部停掉。
+void stopLegacyWidgetServices()
 {
-    return QStringLiteral("dde-widget-%1").arg(instanceId);
-}
+    QProcess list;
+    list.start(QStringLiteral("/usr/bin/systemctl"),
+               QStringList{QStringLiteral("--user"),
+                           QStringLiteral("list-units"),
+                           QStringLiteral("--type=service"),
+                           QStringLiteral("--all"),
+                           QStringLiteral("--no-legend"),
+                           QStringLiteral("--plain")});
+    if (!list.waitForStarted(3000) || !list.waitForFinished(5000))
+        return;
 
-QString widgetUnitService(const QString &instanceId)
-{
-    return widgetUnitBase(instanceId) + QLatin1String(kWidgetServiceSuffix);
-}
-
-bool runControlCommand(const QString &program,
-                       const QStringList &arguments,
-                       QByteArray *standardOutput = nullptr,
-                       QByteArray *standardError = nullptr)
-{
-    QProcess process;
-    QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
-    environment.insert(QStringLiteral("LC_ALL"), QStringLiteral("C"));
-    process.setProcessEnvironment(environment);
-    process.start(program, arguments);
-    if (!process.waitForStarted(5000)) {
-        if (standardError)
-            *standardError = process.errorString().toLocal8Bit();
-        return false;
-    }
-    if (!process.waitForFinished(15000)) {
-        process.kill();
-        process.waitForFinished(2000);
-        if (standardError)
-            *standardError = QByteArrayLiteral("command timed out");
-        return false;
-    }
-    if (standardOutput)
-        *standardOutput = process.readAllStandardOutput();
-    if (standardError)
-        *standardError = process.readAllStandardError();
-    return process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0;
-}
-
-bool runSystemctl(const QStringList &arguments,
-                  QByteArray *standardOutput = nullptr,
-                  QByteArray *standardError = nullptr)
-{
-    return runControlCommand(QStringLiteral("/usr/bin/systemctl"),
-                             QStringList{QStringLiteral("--user")} + arguments,
-                             standardOutput,
-                             standardError);
-}
-
-QHash<QString, QString> listWidgetUnits()
-{
-    QByteArray output;
-    QByteArray error;
-    if (!runSystemctl({QStringLiteral("list-units"),
-                       QStringLiteral("--type=service"),
-                       QStringLiteral("--all"),
-                       QStringLiteral("--no-legend"),
-                       QStringLiteral("--plain")},
-                      &output,
-                      &error)) {
-        qWarning().noquote() << "cannot list systemd widget services:"
-                             << QString::fromLocal8Bit(error).trimmed();
-        return {};
-    }
-
-    QHash<QString, QString> result;
-    const QString prefix = QLatin1String(kWidgetServicePrefix);
-    const QString suffix = QLatin1String(kWidgetServiceSuffix);
-    const QList<QByteArray> lines = output.split('\n');
-    for (const QByteArray &raw : lines) {
+    QStringList units;
+    const QString prefix = QLatin1String(kLegacyWidgetServicePrefix);
+    for (const QByteArray &raw : list.readAllStandardOutput().split('\n')) {
         const QString line = QString::fromLocal8Bit(raw).simplified();
         if (line.isEmpty())
             continue;
-        const QStringList fields = line.split(QLatin1Char(' '));
-        if (fields.size() < 3)
-            continue;
-        const QString unit = fields.at(0);
-        if (!unit.startsWith(prefix) || !unit.endsWith(suffix))
-            continue;
-        const QString instanceId = unit.mid(prefix.size(), unit.size() - prefix.size() - suffix.size());
-        result.insert(instanceId, fields.at(2));
+        const QString unit = line.section(QLatin1Char(' '), 0, 0);
+        if (unit.startsWith(prefix) && unit.endsWith(QLatin1String(".service")))
+            units << unit;
     }
-    return result;
-}
+    if (units.isEmpty())
+        return;
 
-void startWidgetService(const WidgetInstance &instance)
-{
-    QStringList arguments;
-    arguments << QStringLiteral("--user")
-              << QStringLiteral("--unit=%1").arg(widgetUnitBase(instance.id))
-              << QStringLiteral("--collect")
-              << QStringLiteral("--description=DDE widget %1").arg(instance.pluginId)
-              << QStringLiteral("--setenv=QML_XHR_ALLOW_FILE_READ=1")
-              << QStringLiteral("--setenv=DSG_APP_ID=org.deepin.dde.shell");
-
-    const QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
-    const QStringList forwardedEnvironment = {
-        QStringLiteral("WAYLAND_DISPLAY"),
-        QStringLiteral("DISPLAY"),
-        QStringLiteral("XDG_RUNTIME_DIR"),
-        QStringLiteral("DBUS_SESSION_BUS_ADDRESS"),
-        QStringLiteral("XDG_CURRENT_DESKTOP"),
-        QStringLiteral("XDG_SESSION_TYPE"),
-        QStringLiteral("XDG_SESSION_DESKTOP"),
-        QStringLiteral("DESKTOP_SESSION"),
-        QStringLiteral("XDG_DATA_DIRS"),
-        QStringLiteral("XDG_CONFIG_DIRS"),
-        QStringLiteral("LANG"),
-        QStringLiteral("LANGUAGE"),
-        QStringLiteral("QT_QPA_PLATFORM"),
-        QStringLiteral("QT_WAYLAND_DISPLAY"),
-        QStringLiteral("QT_SCALE_FACTOR"),
-        QStringLiteral("QT_ENABLE_HIGHDPI_SCALING"),
-        QStringLiteral("HOME"),
-        QStringLiteral("PATH"),
-        QStringLiteral("USER"),
-        QStringLiteral("LOGNAME"),
-    };
-    for (const QString &name : forwardedEnvironment) {
-        const QString value = environment.value(name);
-        if (!value.isEmpty())
-            arguments << QStringLiteral("--setenv=%1=%2").arg(name, value);
-    }
-
-    arguments << QStringLiteral("--")
-              << QStringLiteral("/usr/bin/dde-shell")
-              << QStringLiteral("-p")
-              << instance.pluginId
-              << WidgetInstances::processArgument(instance);
-
-    // 失败单元会保留同名 unit 名，先清理；后续 systemd-run 才能重新创建。
-    runSystemctl({QStringLiteral("reset-failed"), widgetUnitService(instance.id)});
-
-    QByteArray error;
-    if (!runControlCommand(QStringLiteral("/usr/bin/systemd-run"), arguments, nullptr, &error)) {
-        qWarning().noquote() << "failed to start widget service"
-                             << widgetUnitService(instance.id)
-                             << QString::fromLocal8Bit(error).trimmed();
+    QProcess stop;
+    stop.start(QStringLiteral("/usr/bin/systemctl"),
+               QStringList{QStringLiteral("--user"), QStringLiteral("stop")} + units);
+    if (!stop.waitForStarted(3000) || !stop.waitForFinished(15000)) {
+        qWarning() << "failed to stop legacy widget services" << units;
         return;
     }
-    qInfo() << "started widget service" << widgetUnitService(instance.id) << instance.pluginId;
+    qInfo() << "stopped legacy widget services" << units;
 }
-
-void stopWidgetService(const QString &instanceId)
-{
-    runSystemctl({QStringLiteral("stop"), widgetUnitService(instanceId)});
-    runSystemctl({QStringLiteral("reset-failed"), widgetUnitService(instanceId)});
 }
-} // namespace
 
 MainWindow::MainWindow(QWidget *parent)
     : DBlurEffectWidget(parent)
@@ -251,9 +143,23 @@ MainWindow::MainWindow(QWidget *parent)
     registerMonitor();
 
     installEventFilter(this);
+
+    auto *hostWatcher = new QDBusServiceWatcher(
+                QString::fromLatin1(kWidgetHostService),
+                QDBusConnection::sessionBus(),
+                QDBusServiceWatcher::WatchForRegistration,
+                this);
+    connect(hostWatcher, &QDBusServiceWatcher::serviceRegistered, this, [this]() {
+        QTimer::singleShot(0, this, []() { stopLegacyWidgetServices(); });
+    });
+
     QTimer::singleShot(0, this, [this]() {
         migrateLegacyPlacements();
-        syncInstanceServices();
+        if (QDBusConnection::sessionBus().interface()
+                && QDBusConnection::sessionBus().interface()->isServiceRegistered(
+                    QString::fromLatin1(kWidgetHostService))) {
+            stopLegacyWidgetServices();
+        }
     });
 }
 
@@ -1092,28 +998,7 @@ void MainWindow::installNewPlugin()
         }
     }
 
-    bool hasInstances = false;
-    for (const WidgetInstance &instance : WidgetInstances::loadAll()) {
-        if (componentIds.contains(instance.pluginId)) {
-            hasInstances = true;
-            break;
-        }
-    }
-
-    // 更新已安装插件时，让该插件正在运行的实例用新 QML 重新加载
-    if (hasInstances) {
-        for (const WidgetInstance &instance : WidgetInstances::loadAll()) {
-            if (componentIds.contains(instance.pluginId))
-                stopWidgetService(instance.id);
-        }
-    }
-
     m_model->reload();
-    if (hasInstances) {
-        QTimer::singleShot(500, this, [this]() {
-            syncInstanceServices();
-        });
-    }
     qInfo() << "installed" << componentIds.size() << "plugin component(s) from" << selected;
 }
 
@@ -1217,7 +1102,6 @@ void MainWindow::uninstallPlugin(const QString &pluginId)
         if (pluginIds.contains(instance.pluginId))
             WidgetInstances::remove(instance);
     }
-    syncInstanceServices();
     m_model->reload();
 
     if (!failedTarget.isEmpty()) {
@@ -1248,7 +1132,6 @@ bool MainWindow::addInstanceAt(ItemData *item, const QPoint &center)
         return false;
 
     qInfo() << "added widget instance" << instance.id << item->id << center;
-    startWidgetService(instance);
     if (m_editMode)
         refreshEditOverlay();
     return true;
@@ -1273,7 +1156,6 @@ void MainWindow::removeInstance(const QString &instanceId)
     }
 
     qInfo() << "removed widget instance" << instanceId;
-    syncInstanceServices(); // 停掉该实例的 systemd 服务，并补齐其他缺失实例
     if (m_editMode)
         refreshEditOverlay();
 }
@@ -1377,35 +1259,6 @@ void MainWindow::migrateLegacyPlacements()
     }
 }
 
-void MainWindow::syncInstanceServices()
-{
-    const QList<WidgetInstance> instances = WidgetInstances::loadAll();
-    QHash<QString, WidgetInstance> instanceById;
-    for (const WidgetInstance &instance : instances)
-        instanceById.insert(instance.id, instance);
-
-    const QHash<QString, QString> units = listWidgetUnits();
-    for (auto it = units.cbegin(); it != units.cend(); ++it) {
-        const QString instanceId = it.key();
-        const auto instanceIt = instanceById.constFind(instanceId);
-        const bool validInstance = instanceIt != instanceById.cend()
-                && itemForPlugin(instanceIt->pluginId);
-        if (!validInstance) {
-            qWarning() << "stopping stale widget service" << widgetUnitService(instanceId);
-            stopWidgetService(instanceId);
-        }
-    }
-
-    for (const WidgetInstance &instance : instances) {
-        if (!itemForPlugin(instance.pluginId))
-            continue;
-        const QString state = units.value(instance.id);
-        if (state == QLatin1String("active") || state == QLatin1String("activating"))
-            continue;
-        startWidgetService(instance);
-    }
-}
-
 void MainWindow::setEditMode(bool on)
 {
     if (m_editMode == on)
@@ -1414,7 +1267,6 @@ void MainWindow::setEditMode(bool on)
     m_editButton->setText(on ? tr("退出编辑") : tr("编辑模式"));
 
     if (on) {
-        syncInstanceServices();
         createEditOverlays();
         hideAni(); // 收起管理器，露出桌面编辑层（与 KDE 桌面编辑模式一致）
     } else {

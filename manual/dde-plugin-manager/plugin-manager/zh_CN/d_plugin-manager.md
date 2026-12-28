@@ -189,7 +189,7 @@ config.clock.display.showSeconds
 
 ### QML 窗口
 
-插件以 `dde-shell -p <插件Id>` 启动。QML 根窗口应保持透明，并使用 dtk 的 `DWindow` 绘制圆角、阴影和模糊背景。
+插件由常驻在 `dde-shell@DDE` 中的 `org.deepin.ds.widgetshost` 宿主加载。QML 根窗口应保持透明，并使用 dtk 的 `DWindow` 绘制圆角、阴影和模糊背景。
 
 展示型插件和交互型插件的窗口设置不同：
 
@@ -231,13 +231,14 @@ Window {
 
 ### 实例状态协议
 
-系统实例服务启动每个实例时传入一个普通位置参数：
+宿主为每个实例创建一个 `DAppletData`（唯一实例 ID），并在根窗口中注入两个属性：
 
-```
-dde-plugin-manager-instance=file:///.../<uuid>.json
+```qml
+property bool hostManaged: false
+property var hostState: ({})
 ```
 
-QML 从 `Qt.application.arguments` 中找到该参数，定时读取状态文件并应用：
+宿主创建根窗口后设置 `hostManaged = true` 和 `hostState`，状态文件变化时更新 `hostState`。`hostState` 的字段为：
 
 ```json
 {
@@ -254,11 +255,11 @@ QML 从 `Qt.application.arguments` 中找到该参数，定时读取状态文件
 - `x` / `y`：组件外框中心的逻辑像素坐标。
 - `width` / `height`：当前尺寸。
 - `config`：按实例保存的配置对象。
-- 读取状态文件依赖 `QML_XHR_ALLOW_FILE_READ=1`，由创建实例服务时的
-  `systemd-run` 设置。
-- 没有 `dde-plugin-manager-instance=` 参数时，插件应保持隐藏且不读取任何文件。
+- 宿主方式不需要 `QML_XHR_ALLOW_FILE_READ`，也不需要 QML 访问文件。
+- 兼容旧版 `dde-shell -p <插件Id> dde-plugin-manager-instance=file:///...` 时，可从 `Qt.application.arguments` 读取参数并用 XMLHttpRequest 读取状态文件；该旧方式需要 `QML_XHR_ALLOW_FILE_READ=1`。
+- 没有 `hostManaged`/`hostState` 且没有 `dde-plugin-manager-instance=` 参数时，插件应保持隐藏且不读取任何文件。
 
-插件 QML 应把状态文件中的 `width`/`height` 应用到窗口，并根据中心点更新层壳窗口位置，才能让管理器的编辑拖动和缩放生效。
+插件 QML 应把 `hostState` 中的 `width`/`height` 应用到窗口，并根据中心点更新层壳窗口位置，才能让管理器的编辑拖动和缩放生效。
 
 ### settings.json
 
@@ -359,7 +360,7 @@ tar -czf my-widget.tar.gz org.example.mywidget/
 
 **插件拖到桌面后看不到**
 
-实例必须由小组件管理器创建，并带有 `dde-plugin-manager-instance=...` 参数。没有该参数时，规范要求插件保持隐藏。
+实例必须由小组件管理器/常驻宿主创建。根窗口需声明 `hostManaged`/`hostState`（并可兼容旧 `dde-plugin-manager-instance=...` 参数）；没有这两个属性和旧参数时，规范要求插件保持隐藏。
 
 **按钮或开关点击没有反应**
 
