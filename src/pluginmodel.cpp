@@ -68,11 +68,13 @@ void PluginModel::reload()
     m_data.clear();
 
     // 包搜索路径与 dde-shell DPluginLoaderPrivate::builtinPackagePaths 保持一致
+    const QString userRoot = QDir(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)).absoluteFilePath(QStringLiteral("dde-shell"));
+
     QStringList dirs;
     const QString env = qEnvironmentVariable("DDE_SHELL_PACKAGE_PATH");
     for (const QString &d : env.split(QLatin1Char(':'), Qt::SkipEmptyParts))
         dirs << QDir(d).absolutePath();
-    dirs << QDir(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)).absoluteFilePath(QStringLiteral("dde-shell"))
+    dirs << userRoot
          << QStringLiteral("/var/lib/linglong/entries/apps/share/dde-shell")
          << QStringLiteral("/usr/local/share/dde-shell")
          << QStringLiteral("/usr/share/dde-shell")
@@ -147,7 +149,7 @@ void PluginModel::reload()
                 item->previewPath = canonicalPreview;
                 break;
             }
-            item->source = dir.startsWith(QDir::homePath()) ? QStringLiteral("user") : QStringLiteral("system");
+            item->source = (dir == userRoot) ? QStringLiteral("user") : QStringLiteral("system");
             item->isRoot = (item->containmentType == QLatin1String("Panel") && item->parentId.isEmpty());
 
             auto *config = DConfig::create(QString::fromLatin1(AppId),

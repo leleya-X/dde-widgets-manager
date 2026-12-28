@@ -164,6 +164,10 @@ void ItemWidget::initData(QPointer<ItemData> data)
         return;
 
     m_nameLabel->setText(data->title());
+    if (data->source == QLatin1String("system"))
+        m_uninstallButton->setToolTip(tr("此插件由软件包提供，卸载请删除对应的软件包"));
+    else
+        m_uninstallButton->setToolTip(tr("卸载插件包及桌面上的小组件"));
     QPixmap preview;
     if (!data->previewPath.isEmpty())
         preview.load(data->previewPath);

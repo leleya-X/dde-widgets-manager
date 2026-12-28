@@ -1067,6 +1067,12 @@ void MainWindow::uninstallPlugin(const QString &pluginId)
         }
     });
 
+    if (clickedItem->source != QLatin1String("user")) {
+        QMessageBox::information(this, tr("无法卸载"),
+                                 tr("这个插件由软件包提供，请删除软件包。"));
+        return;
+    }
+
     ComponentPackage package;
     const bool inPackage = ComponentPackages::findByComponent(pluginId, &package);
     QStringList pluginIds{ pluginId };

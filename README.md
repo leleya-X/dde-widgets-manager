@@ -154,8 +154,10 @@ deb 包把小U同学（UOS AI）的系统默认技能 `dde-plugin-creator` 安�
   已摆放的所有实例。若该组件属于一个多组件包，会先弹出确认框，显示包名以及
   确认后还会一起删除的其它组件；确认后删除整个组件包记录、所有组件目录和所有
   相关桌面实例。没有组件包归属的插件直接卸载。只能卸载用户目录
-  `~/.local/share/dde-shell/` 中的插件，系统目录中的第三方插件会提示无法卸载。
-  组件包记录保存在 `~/.config/dde-plugin-manager/packages/`。
+  `~/.local/share/dde-shell/` 中的插件。
+  组件包记录保存在 `~/.config/dde-plugin-manager/packages/`。系统目录中由软件包
+  提供的小组件同样会被识别并列出；这类组件由软件包管理，点击“卸载”会提示
+  “这个插件由软件包提供，请删除软件包。”，不会删除插件目录。
 - **实例状态协议**：`~/.config/dde-plugin-manager/instances/<uuid>.json`，例如
   `{"id":"<uuid>","pluginId":"org.example.dtkwidget","x":1189,"y":216,"width":300,"height":128,"config":{}}`。
   `x`/`y` 是中心（逻辑像素），`width`/`height` 是当前外框尺寸（编辑模式
