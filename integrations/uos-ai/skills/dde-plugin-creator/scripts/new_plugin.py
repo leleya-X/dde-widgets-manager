@@ -284,8 +284,6 @@ def main() -> int:
     args = parse_args()
     if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_.-]*", args.id):
         fail("插件 Id 只能由字母、数字、点、短横线和下划线组成，且以字母开头")
-    if args.id.startswith(("org.deepin.ds.", "org.deepin.dde.")):
-        fail("插件 Id 不能以 org.deepin.ds. 或 org.deepin.dde. 开头")
     if not args.name.strip():
         fail("插件名称不能为空")
     if args.width <= 0 or args.height <= 0:

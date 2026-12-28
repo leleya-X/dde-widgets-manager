@@ -106,10 +106,11 @@ void PluginModel::reload()
                 continue;
             const QJsonObject plugin = doc.object().value(QStringLiteral("Plugin")).toObject();
             const QString id = plugin.value(QStringLiteral("Id")).toString();
+            const QString category = plugin.value(QStringLiteral("Category")).toString().trimmed();
             if (id.isEmpty() || seenId.contains(id))
                 continue;
-            // 只管理桌面插件（第三方插件），不触碰 dde-shell 系统功能 applet
-            if (id.startsWith(QLatin1String("org.deepin.ds.")) || id.startsWith(QLatin1String("org.deepin.dde.")))
+            // 只识别 DesktopWidget 分类；不再按插件 Id 前缀过滤。
+            if (category != QLatin1String("DesktopWidget"))
                 continue;
             seenId.insert(id);
 
@@ -119,7 +120,7 @@ void PluginModel::reload()
             item->url = plugin.value(QStringLiteral("Url")).toString();
             item->parentId = plugin.value(QStringLiteral("Parent")).toString();
             item->containmentType = plugin.value(QStringLiteral("ContainmentType")).toString();
-            item->category = plugin.value(QStringLiteral("Category")).toString();
+            item->category = category;
             item->displayName = plugin.value(QStringLiteral("Name")).toString();
             item->widgetDescription = plugin.value(QStringLiteral("Description")).toString();
             item->widgetWidth = qMax(1, plugin.value(QStringLiteral("Width")).toInt(300));

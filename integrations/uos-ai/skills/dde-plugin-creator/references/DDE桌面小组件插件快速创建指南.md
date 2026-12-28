@@ -16,8 +16,8 @@
 └── translations/      # 可选
 ```
 
-插件 Id 示例：`org.example.weather`。插件 Id 必须与目录名一致，不能用
-`org.deepin.ds.` 或 `org.deepin.dde.` 前缀。
+插件 Id 示例：`org.example.weather`。插件 Id 建议与目录名一致；管理器按
+`Category` 识别，不再限制 Id 前缀。
 
 ## 2. metadata.json
 
@@ -272,7 +272,6 @@ if (typeof general.showHint === "boolean")
 创建后应检查：
 
 - 目录名与 `Id` 一致。
-- `Id` 不以 `org.deepin.ds.` 或 `org.deepin.dde.` 开头。
 - `Category` 为 `DesktopWidget`，不是 `DDE`。
 - `Url` 指向存在的 QML 文件；QML 引入 `org.deepin.ds 1.0`。
 - `Width`/`Height` 为正数；`MinWidth`/`MinHeight` 不大于默认尺寸。
@@ -311,7 +310,7 @@ tar -czf org.example.mywidget-1.0.tar.gz -C ./widgets org.example.mywidget
 
 ## 8. 常见错误
 
-- **插件不出现**：检查目录名与 `Id`、system 前缀、`Category: DesktopWidget`。
+- **插件不出现**：检查目录名与 `Id`、`Category: DesktopWidget`。
 - **拖出后看不到**：根窗口缺少 `hostManaged`/`hostState` 属性，或没有旧
   `dde-plugin-manager-instance=...` 参数时 QML 必须隐藏；实例只能由管理器/宿主创建。
 - **按钮无法点击**：检查是否误用了 `WindowTransparentForInput`，交互插件必须放在

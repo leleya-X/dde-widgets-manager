@@ -21,7 +21,6 @@ description: DDE 桌面小组件插件创建。当用户想创建、修改、生
 
 - `<插件Id>/` 目录中包含 `metadata.json` 和 `main.qml`。
 - `metadata.json` 的 `Plugin.Id` 必须与目录名一致。
-- `Id` 不能以 `org.deepin.ds.` 或 `org.deepin.dde.` 开头。
 - `Category` 必须是 `DesktopWidget`，不能是 `DDE`。
 - `Url` 指向 QML 入口文件（通常是 `main.qml`）。
 - QML 根窗口声明 `hostManaged` / `hostState`，由 dde-shell 中的常驻宿主注入当前实例

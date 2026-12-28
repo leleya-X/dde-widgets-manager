@@ -46,7 +46,7 @@
 ~/.local/share/dde-shell/<插件Id>/
 ```
 
-管理器只列出第三方桌面插件；`org.deepin.ds.*` 和 `org.deepin.dde.*` 系统 applet 不会出现在列表中。
+管理器只列出 `Category: DesktopWidget` 的 DApplet；不再按 `org.deepin.ds.*` / `org.deepin.dde.*` Id 前缀过滤。系统 `Category: DDE` applet 不会出现在列表中。
 
 一个压缩包如果包含多个标准插件目录，会作为 **组件包** 一起安装。卸载其中任意一个组件时，管理器会提示并删除整个组件包、所有组件目录和桌面上的相关实例。
 
@@ -174,7 +174,7 @@ config.clock.display.showSeconds
 
 关键约定：
 
-- `Id` 不能使用 `org.deepin.ds.` 或 `org.deepin.dde.` 前缀，否则会被当作系统 applet。
+- `Id` 建议与 DApplet 目录名一致；不再按 `org.deepin.ds.` 或 `org.deepin.dde.` 前缀过滤。
 - `Category` 不要使用 `DDE`：`dde-shell -C DDE` 会把它当作系统 applet 自动加载，绕过小组件管理器。
 - `Url` 必须指向插件包内实际存在的 QML 文件。
 - `Preview` 未声明时，管理器自动查找 `preview.png`、`preview.jpg`、`preview.jpeg`、`preview.webp`、`preview.svg`。
@@ -356,7 +356,7 @@ tar -czf my-widget.tar.gz org.example.mywidget/
 
 **插件没有出现在管理器列表中**
 
-检查插件目录名是否与 `Id` 一致，是否使用了 `org.deepin.ds.*` 或 `org.deepin.dde.*` 前缀，以及 `metadata.json` 和入口 QML 是否存在。
+检查插件目录名是否与 `Id` 一致，`Category` 是否为 `DesktopWidget`，以及 `metadata.json` 和入口 QML 是否存在。
 
 **插件拖到桌面后看不到**
 

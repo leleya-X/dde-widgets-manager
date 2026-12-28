@@ -36,9 +36,6 @@ def validate(pkg_dir: Path) -> list[str]:
     plugin_id = plugin.get("Id")
     if plugin_id and plugin_id != pkg_dir.name:
         errors.append(f"Plugin.Id '{plugin_id}' != directory name '{pkg_dir.name}'")
-    if isinstance(plugin_id, str) and plugin_id.startswith(
-            ("org.deepin.ds.", "org.deepin.dde.")):
-        errors.append("Plugin.Id must not use the system prefix org.deepin.ds/dde")
     if isinstance(plugin_id, str) and not re.fullmatch(
             r"[A-Za-z][A-Za-z0-9_.-]*", plugin_id):
         errors.append("Plugin.Id has an unsupported character")

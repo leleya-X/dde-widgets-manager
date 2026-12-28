@@ -79,8 +79,9 @@ deb 包把小U同学（UOS AI）的系统默认技能 `dde-plugin-creator` 安�
 - 扫描 dde-shell 包目录（与 `DPluginLoaderPrivate::builtinPackagePaths` 一致）：
   `DDE_SHELL_PACKAGE_PATH`、`~/.local/share/dde-shell`、`/usr/local/share/dde-shell`、
   `/usr/share/dde-shell`、linglong 目录
-- **过滤掉 `org.deepin.ds.*` / `org.deepin.dde.*` 系统 applet**，只列出第三方桌面插件
-  （例如 `dde-desktop-widget-demo` 的 `org.example.dtkwidget`）
+- **只识别 `Category: DesktopWidget` 的 DApplet**；不再按 `org.deepin.ds.*` /
+  `org.deepin.dde.*` Id 前缀过滤。官方 `Category: DDE` 系统 applet 仍不会出现在
+  列表中（例如 `dde-desktop-widget-demo` 的 `org.example.dtkwidget` 会正常显示）。
 - 卡片展示的是**可放置到桌面的小组件**（标题读取 metadata 的 `Name`，主体显示
   `Preview` 预览图；不再显示 Description 和底部拖动提示），不是插件 ID/版本/路径等描述
 - **拖拽放置 / 多实例**：按住卡片拖出面板，松开鼠标时在落点**新建一个**小组件实例；
@@ -145,15 +146,15 @@ deb 包把小U同学（UOS AI）的系统默认技能 `dde-plugin-creator` 安�
   安装或升级管理器包后需要重启一次 `dde-shell@DDE.service` 或重新登录。之后
   组件包和实例的热增删由宿主处理。升级自旧 systemd 版本时，管理器在检测到宿主
   已加载后会停止遗留的 `dde-widget-*` 单元，避免旧进程和新宿主重复显示。
-- **插件包要求**：第三方桌面插件的 `metadata.json` 不要使用
-  `Category: DDE`。dde-shell 的 `-C DDE` 服务会把该分类的 root 插件当作系统 applet
-  自动加载，绕过管理器生命周期（旧版 demo 因此出现不受管理的实例，并因缺少
-  `QML_XHR_ALLOW_FILE_READ` 反复刷 XMLHttpRequest 警告）。管理器扫描插件类型不
-  依赖 `Category`；demo 现使用 `DesktopWidget`。
+- **插件包要求**：桌面小组件的 `metadata.json` 必须使用
+  `Category: DesktopWidget`，不能使用 `Category: DDE`。dde-shell 的 `-C DDE`
+  服务会把 `DDE` 分类的 root 插件当作系统 applet 自动加载，绕过管理器生命周期
+  （旧版 demo 因此出现不受管理的实例，并因缺少 `QML_XHR_ALLOW_FILE_READ` 反复刷
+  XMLHttpRequest 警告）。管理器现在只按 `Category` 识别卡片，不再限制 Id 前缀。
 - **安装新插件**：标题栏的“新插件”按钮打开文件选择器，支持标准插件包
   （`.tar.gz` / `.tgz` / `.tar` / `.zip`）以及已解包插件的 `metadata.json` /
   `main.qml`。校验 metadata（必填字段、`Plugin.Id`、`Url` 入口、根级 `Panel`、
-  非 `DDE` 分类）通过后安装到 `~/.local/share/dde-shell/<Plugin.Id>/`，不写插件
+  `Category` 必须为 `DesktopWidget`）通过后安装到 `~/.local/share/dde-shell/<Plugin.Id>/`，不写插件
   自启动，并立即刷新插件列表。一个压缩包里有多个标准插件目录时，会全部安装并
   记录为一个**组件包**（包名取压缩包文件名）。同 ID 插件已存在时先确认覆盖；
   覆盖后该插件正在运行的实例会用新 QML 重新拉起。没有插件时“新插件”按钮仍然显示。

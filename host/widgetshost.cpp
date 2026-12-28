@@ -64,10 +64,10 @@ QHash<QString, WidgetPackage> scanWidgetPackages()
                 continue;
             const QJsonObject plugin = document.object().value(QStringLiteral("Plugin")).toObject();
             const QString pluginId = plugin.value(QStringLiteral("Id")).toString();
+            const QString category = plugin.value(QStringLiteral("Category")).toString().trimmed();
             const QString url = plugin.value(QStringLiteral("Url")).toString();
             if (pluginId.isEmpty() || url.isEmpty()
-                    || pluginId.startsWith(QLatin1String("org.deepin.ds."))
-                    || pluginId.startsWith(QLatin1String("org.deepin.dde."))
+                    || category != QLatin1String("DesktopWidget")
                     || result.contains(pluginId)) {
                 continue;
             }

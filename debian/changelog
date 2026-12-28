@@ -6,6 +6,8 @@ dde-plugin-manager (1.0.12) unstable; urgency=medium
     processes.
   * Add hostManaged/hostState injection support to the bundled widget QML
     protocol and install the host plugin package under dde-shell.
+  * Identify desktop widget DApplets solely by Plugin.Category=DesktopWidget
+    in the manager and resident host; remove system Id-prefix filtering.
 
  -- Deepin Plugin Research Contributors <lux1122@localhost>  Mon, 28 Dec 2026 20:05:00 +0800
 

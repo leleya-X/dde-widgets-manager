@@ -201,9 +201,6 @@ bool validPluginId(const QString &id)
         return false;
     if (QDir::cleanPath(id) != id)
         return false;
-    if (id.startsWith(QLatin1String("org.deepin.ds."))
-            || id.startsWith(QLatin1String("org.deepin.dde.")))
-        return false;
     return true;
 }
 
@@ -256,9 +253,9 @@ bool validatePluginDir(const QString &dir, PluginComponent *component, QString *
     }
 
     const QString category = plugin.value(QStringLiteral("Category")).toString().trimmed();
-    if (category.compare(QStringLiteral("DDE"), Qt::CaseInsensitive) == 0) {
+    if (category != QLatin1String("DesktopWidget")) {
         if (error)
-            *error = QStringLiteral("插件 Category 不能是 DDE，否则会被 dde-shell 自动加载；请改用 DesktopWidget");
+            *error = QStringLiteral("插件 Category 必须是 DesktopWidget");
         return false;
     }
 

@@ -40,8 +40,9 @@ dde-plugin-manager --edit    # 直接进入桌面小组件编辑模式
 - 插件压缩包：`.tar.gz`、`.tgz`、`.tar`、`.zip`
 - 已解包插件的 `metadata.json`
 
-插件会安装到 `~/.local/share/dde-shell/<插件Id>/`。管理器只列出第三方桌面插件，
-不会管理 `org.deepin.ds.*` / `org.deepin.dde.*` 系统 applet。
+插件会安装到 `~/.local/share/dde-shell/<插件Id>/`。管理器只列出
+`Category: DesktopWidget` 的 DApplet；不再按 `org.deepin.ds.*` /
+`org.deepin.dde.*` Id 前缀过滤，系统 `Category: DDE` applet 仍不会列出。
 
 一个压缩包可以包含多个标准插件目录，这时会作为“组件包”整体安装。卸载其中任意一个
 组件时，管理器会提示并删除整个组件包、所有组件目录及桌面上的相关实例。
@@ -139,7 +140,8 @@ dde-plugin-manager --edit    # 直接进入桌面小组件编辑模式
 
 关键约定：
 
-- `Id` 必须与插件目录名一致；不能使用 `org.deepin.ds.`、`org.deepin.dde.` 前缀。
+- `Id` 建议与插件目录名一致；不限制 `org.deepin.ds.`、`org.deepin.dde.` 前缀，
+  管理器按 `Category` 而不是 Id 前缀识别桌面组件。
 - `Category` 必须是 `DesktopWidget`，**不要使用 `DDE`**：`dde-shell -C DDE`
   会把 `Category: DDE` 的包当作系统 applet 自动加载，绕过管理器。
 - `Url` 指向包内 QML 入口，例如 `main.qml`。
@@ -314,8 +316,8 @@ tar -czf my-widget.tar.gz org.example.mywidget/
 
 ## 6. 常见问题
 
-- **插件没有出现在管理器**：检查目录名与 `Id` 是否一致；是否使用了
-  `org.deepin.ds.*` / `org.deepin.dde.*` 前缀；`Url` 指向的 QML 是否存在。
+- **插件没有出现在管理器**：检查目录名与 `Id` 是否一致；`Category` 是否为
+  `DesktopWidget`；`Url` 指向的 QML 是否存在。
 - **插件拖出后看不到窗口**：根窗口应声明 `hostManaged`/`hostState`，并兼容旧
   `dde-plugin-manager-instance=...` 参数；确认是由管理器/宿主创建的实例。
 - **拖动/缩放后窗口没变化**：QML 必须读取并应用状态文件中的 `x`/`y`/`width`/
