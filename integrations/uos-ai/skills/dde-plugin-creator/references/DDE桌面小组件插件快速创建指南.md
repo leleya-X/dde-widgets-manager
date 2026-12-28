@@ -325,6 +325,6 @@ tar -czf org.example.mywidget-1.0.tar.gz -C ./widgets org.example.mywidget
 
 - `org.example.dtkwidget`：时钟，点击穿透展示型插件，带 settings.json。
 - `org.example.dtkcontrols`：控件演示，底部按钮 + 向外展开的独立面板窗口，
-  含亮暗模式开关、单选题和复选项。
+  含系统亮暗主题跟随、单选题和复选项。
 
 可以复制这两个示例的目录结构、实例状态读取逻辑和 packaging 脚本作为起点。

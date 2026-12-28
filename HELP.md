@@ -5,7 +5,7 @@
 两个示例插件：
 
 - `org.example.dtkwidget` **时钟**：点击穿透、跟随系统主题、可在管理器设置。
-- `org.example.dtkcontrols` **控件演示**：亮暗模式开关、可展开面板、单选和复选演示。
+- `org.example.dtkcontrols` **控件演示**：系统亮暗主题跟随、可展开面板、单选和复选演示。
 
 ## 1. 安装与打开管理器
 
@@ -246,7 +246,7 @@ function readPlacement() {
 要让拖动和缩放真正生效，QML 必须把状态文件中的 `width` / `height` 应用到窗口，
 并根据中心点更新层壳窗口位置。完整示例见 `org.example.dtkwidget/main.qml`
 （点击穿透 + 设置页）和 `org.example.dtkcontrols/main.qml`
-（亮暗模式开关 + 可展开选项面板）。
+（系统亮暗主题跟随 + 可展开选项面板）。
 
 ### 设置页（settings.json）
 
