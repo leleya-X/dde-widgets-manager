@@ -31,6 +31,7 @@
 #include <QJsonObject>
 #include <QHash>
 #include <QSet>
+#include <QFileDialog>
 #include <QScopeGuard>
 #include <QStandardPaths>
 #include <QProcess>
@@ -46,7 +47,6 @@
 #include <DConfig>
 #include <DFloatingMessage>
 #include <DDialog>
-#include <DFileDialog>
 
 #include "itemwidget.h"
 
@@ -988,17 +988,13 @@ void MainWindow::installNewPlugin()
     if (startDir.isEmpty() || !QDir(startDir).exists())
         startDir = QDir::homePath();
 
-    DFileDialog dialog(this,
-                       tr("安装新插件"),
-                       startDir,
-                       tr("标准插件包 (*.tar.gz *.tgz *.tar *.tar.xz *.tar.bz2 *.zip);;"
-                          "已解包的插件 (*.json *.qml);;所有文件 (*)"));
-    dialog.setOption(DFileDialog::DontUseNativeDialog, true);
-    dialog.setFileMode(DFileDialog::ExistingFile);
-    dialog.setAcceptMode(DFileDialog::AcceptOpen);
-    if (dialog.exec() != QDialog::Accepted)
-        return;
-    const QString selected = dialog.selectedFiles().value(0);
+    // 使用平台提供的原生文件选择器（DDE/DTK），不要强制 Qt 自绘对话框。
+    const QString selected = QFileDialog::getOpenFileName(
+                this,
+                tr("安装新插件"),
+                startDir,
+                tr("标准插件包 (*.tar.gz *.tgz *.tar *.tar.xz *.tar.bz2 *.zip);;"
+                   "已解包的插件 (*.json *.qml);;所有文件 (*)"));
     if (selected.isEmpty())
         return;
 
