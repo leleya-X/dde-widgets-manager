@@ -4,16 +4,18 @@
 
 #ifndef LISTVIEW_H
 #define LISTVIEW_H
-#include <QListView>
+#include <DListView>
 #include <QPointer>
+
+DWIDGET_USE_NAMESPACE
 
 class ItemData;
 
 /*!
  * \~chinese \class ListView
- * \~chinese \brief 继承于QListView,将剪切块以列表的形式展示出来
+ * \~chinese \brief 继承于DListView,将剪切块以列表的形式展示出来
  */
-class ListView : public QListView
+class ListView : public DListView
 {
     Q_OBJECT
 public:

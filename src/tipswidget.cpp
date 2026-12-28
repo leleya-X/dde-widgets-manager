@@ -25,7 +25,7 @@ void TipsWidget::initUI()
     QHBoxLayout *layout = new QHBoxLayout(this);
     layout->setContentsMargins(10, 0, 10, 0);
     
-    QLabel *tipsLabel = new QLabel(tr("点击卡片右侧开关切换启用状态"));
+    DLabel *tipsLabel = new DLabel(tr("点击卡片右侧开关切换启用状态"));
     DFontSizeManager::instance()->bind(tipsLabel, DFontSizeManager::T7);
     
     // Use DPalette::TextTips for tips text color

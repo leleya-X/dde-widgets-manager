@@ -25,7 +25,6 @@ public:
 
 private:
     void initUI();
-    void setLabelPalette(QLabel *label, DGuiApplicationHelper::ColorType themeType, double alphaF);
 
 protected:
     void paintEvent(QPaintEvent *event) override;

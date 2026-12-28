@@ -32,7 +32,6 @@ DCORE_USE_NAMESPACE
 DWIDGET_USE_NAMESPACE
 DGUI_USE_NAMESPACE
 
-class QPushButton;
 class QPropertyAnimation;
 class QSequentialAnimationGroup;
 class DesktopEditToolbar;

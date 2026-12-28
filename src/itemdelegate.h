@@ -5,20 +5,22 @@
 #ifndef LISTDELEGATE_H
 #define LISTDELEGATE_H
 
-#include <QStyledItemDelegate>
+#include <DStyledItemDelegate>
+
+DWIDGET_USE_NAMESPACE
 
 /*!
  * \~chinese \class ItemDelegate
- * \~chinese \brief 继承于QStyledItemDelegate,QAbstractItemDelegate 是model/view架构中的用于delegate的抽象基类。
+ * \~chinese \brief 继承于DStyledItemDelegate,QAbstractItemDelegate 是model/view架构中的用于delegate的抽象基类。
  * \~chinese 缺省的delegate实现在QItemDelegate类中提供.它可以用于Qt标准views的缺省 delegate.通过重写以下方法paint,
  * \~chinese createEditor,sizeHint,updateEditorGeometry,eventFilter提供一个自定义的委托样式
  */
-class ItemDelegate : public QStyledItemDelegate
+class ItemDelegate : public DStyledItemDelegate
 {
     Q_OBJECT
 
 public:
-    explicit ItemDelegate(QObject *parent = nullptr);
+    explicit ItemDelegate(QAbstractItemView *parent = nullptr);
 
     /*!
      * \~chinese \name paint

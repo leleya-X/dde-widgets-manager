@@ -12,8 +12,8 @@
 #include "componentpackage.h"
 #include "widgetconfigdialog.h"
 
-#include <QLabel>
-#include <QPushButton>
+#include <QCoreApplication>
+#include <QIcon>
 #include <QVBoxLayout>
 #include <QKeyEvent>
 #include <QKeySequence>
@@ -31,8 +31,6 @@
 #include <QJsonObject>
 #include <QHash>
 #include <QSet>
-#include <QFileDialog>
-#include <QMessageBox>
 #include <QScopeGuard>
 #include <QStandardPaths>
 #include <QProcess>
@@ -48,6 +46,7 @@
 #include <DConfig>
 #include <DFloatingMessage>
 #include <DDialog>
+#include <DFileDialog>
 
 #include "itemwidget.h"
 
@@ -107,6 +106,52 @@ void stopLegacyWidgetServices()
         return;
     }
     qInfo() << "stopped legacy widget services" << units;
+}
+
+void showDtkMessage(QWidget *parent,
+                    const QIcon &icon,
+                    const QString &title,
+                    const QString &message)
+{
+    DDialog dialog(parent);
+    dialog.setIcon(icon);
+    dialog.setTitle(title);
+    dialog.setMessage(message);
+    dialog.setWordWrapMessage(true);
+    dialog.setOnButtonClickedClose(true);
+    dialog.addButton(QCoreApplication::translate("MainWindow", "确定"),
+                     true,
+                     DDialog::ButtonRecommend);
+    dialog.exec();
+}
+
+void showInfoDialog(QWidget *parent, const QString &title, const QString &message)
+{
+    showDtkMessage(parent, QIcon::fromTheme(QStringLiteral("dialog-information")), title, message);
+}
+
+void showWarningDialog(QWidget *parent, const QString &title, const QString &message)
+{
+    showDtkMessage(parent, QIcon::fromTheme(QStringLiteral("dialog-warning")), title, message);
+}
+
+bool askDtkConfirm(QWidget *parent,
+                   const QString &title,
+                   const QString &message,
+                   const QString &acceptText,
+                   DDialog::ButtonType acceptType)
+{
+    DDialog dialog(parent);
+    dialog.setIcon(QIcon::fromTheme(QStringLiteral("dialog-question")));
+    dialog.setTitle(title);
+    dialog.setMessage(message);
+    dialog.setWordWrapMessage(true);
+    dialog.setOnButtonClickedClose(true);
+    dialog.addButton(QCoreApplication::translate("MainWindow", "取消"),
+                     true,
+                     DDialog::ButtonNormal);
+    const int acceptIndex = dialog.addButton(acceptText, false, acceptType);
+    return dialog.exec() == acceptIndex;
 }
 }
 
@@ -438,7 +483,7 @@ void MainWindow::initUI()
     titleLayout->setContentsMargins(20, 0, 10, 0);
     titleLayout->setAlignment(Qt::AlignVCenter);
 
-    QLabel *titleLabel = new QLabel(tr("小组件"), this);
+    DLabel *titleLabel = new DLabel(tr("小组件"), this);
     DFontSizeManager::instance()->bind(titleLabel, DFontSizeManager::T3);
 
     // F1 打开 Deepin 帮助中的《小组件管理器》手册；没有安装手册时不弹窗。
@@ -943,20 +988,25 @@ void MainWindow::installNewPlugin()
     if (startDir.isEmpty() || !QDir(startDir).exists())
         startDir = QDir::homePath();
 
-    const QString selected = QFileDialog::getOpenFileName(
-                this,
-                tr("安装新插件"),
-                startDir,
-                tr("标准插件包 (*.tar.gz *.tgz *.tar *.tar.xz *.tar.bz2 *.zip);;"
-                   "已解包的插件 (*.json *.qml);;所有文件 (*)"));
+    DFileDialog dialog(this,
+                       tr("安装新插件"),
+                       startDir,
+                       tr("标准插件包 (*.tar.gz *.tgz *.tar *.tar.xz *.tar.bz2 *.zip);;"
+                          "已解包的插件 (*.json *.qml);;所有文件 (*)"));
+    dialog.setOption(DFileDialog::DontUseNativeDialog, true);
+    dialog.setFileMode(DFileDialog::ExistingFile);
+    dialog.setAcceptMode(DFileDialog::AcceptOpen);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    const QString selected = dialog.selectedFiles().value(0);
     if (selected.isEmpty())
         return;
 
     PluginInstallPlan plan;
     QString error;
     if (!PluginInstaller::inspect(selected, &plan, &error)) {
-        QMessageBox::warning(this, tr("安装插件失败"),
-                             error.isEmpty() ? tr("无法读取所选插件包") : error);
+        showWarningDialog(this, tr("安装插件失败"),
+                          error.isEmpty() ? tr("无法读取所选插件包") : error);
         return;
     }
 
@@ -971,19 +1021,18 @@ void MainWindow::installNewPlugin()
             existingTargets.append(component.id);
     }
     if (!existingTargets.isEmpty()) {
-        const auto answer = QMessageBox::question(
-                    this,
-                    tr("覆盖已安装插件"),
-                    tr("以下插件已安装，继续将覆盖它们：\n\n%1\n\n是否继续？")
-                        .arg(existingTargets.join(QStringLiteral("\n"))),
-                    QMessageBox::Yes | QMessageBox::No,
-                    QMessageBox::No);
-        if (answer != QMessageBox::Yes)
+        if (!askDtkConfirm(this,
+                           tr("覆盖已安装插件"),
+                           tr("以下插件已安装，继续将覆盖它们：\n\n%1\n\n是否继续？")
+                               .arg(existingTargets.join(QStringLiteral("\n"))),
+                           tr("继续"),
+                           DDialog::ButtonRecommend)) {
             return;
+        }
     }
 
     if (!PluginInstaller::install(plan, !existingTargets.isEmpty(), &error)) {
-        QMessageBox::warning(this, tr("安装插件失败"), error);
+        showWarningDialog(this, tr("安装插件失败"), error);
         return;
     }
 
@@ -993,8 +1042,8 @@ void MainWindow::installNewPlugin()
 
     if (plan.isComponentPackage()) {
         if (!ComponentPackages::assign(plan.packageName, componentIds, &error)) {
-            QMessageBox::warning(this, tr("安装插件失败"),
-                                 tr("插件已安装，但无法记录组件包信息：%1").arg(error));
+            showWarningDialog(this, tr("安装插件失败"),
+                              tr("插件已安装，但无法记录组件包信息：%1").arg(error));
         }
     }
 
@@ -1023,8 +1072,8 @@ void MainWindow::uninstallPlugin(const QString &pluginId)
     });
 
     if (clickedItem->source != QLatin1String("user")) {
-        QMessageBox::information(this, tr("无法卸载"),
-                                 tr("这个插件由软件包提供，请删除软件包。"));
+        showInfoDialog(this, tr("无法卸载"),
+                       tr("这个插件由软件包提供，请删除软件包。"));
         return;
     }
 
@@ -1045,22 +1094,21 @@ void MainWindow::uninstallPlugin(const QString &pluginId)
                 others.append(QStringLiteral("- %1").arg(componentId));
         }
         const QString packageName = package.name.isEmpty() ? package.id : package.name;
-        const auto answer = QMessageBox::question(
-                    this,
-                    tr("卸载组件包"),
-                    tr("这个小组件属于“%1”组件包，删除该组件还会删除如下组件：\n\n%2\n\n"
-                       "确认后，将同时删除该组件包以及桌面上所有相关小组件。")
-                        .arg(packageName, others.join(QStringLiteral("\n"))),
-                    QMessageBox::Yes | QMessageBox::No,
-                    QMessageBox::No);
-        if (answer != QMessageBox::Yes)
+        if (!askDtkConfirm(this,
+                           tr("卸载组件包"),
+                           tr("这个小组件属于“%1”组件包，删除该组件还会删除如下组件：\n\n%2\n\n"
+                              "确认后，将同时删除该组件包以及桌面上所有相关小组件。")
+                               .arg(packageName, others.join(QStringLiteral("\n"))),
+                           tr("卸载"),
+                           DDialog::ButtonWarning)) {
             return;
+        }
         pluginIds = package.components;
     }
 
     const QString userRoot = QFileInfo(PluginInstaller::userPluginRoot()).canonicalFilePath();
     if (userRoot.isEmpty()) {
-        QMessageBox::warning(this, tr("无法卸载"), tr("无法找到用户插件目录。"));
+        showWarningDialog(this, tr("无法卸载"), tr("无法找到用户插件目录。"));
         return;
     }
 
@@ -1073,8 +1121,8 @@ void MainWindow::uninstallPlugin(const QString &pluginId)
         if (item->source != QLatin1String("user")
                 || itemPath.isEmpty()
                 || !itemPath.startsWith(userRoot + QDir::separator())) {
-            QMessageBox::warning(this, tr("无法卸载"),
-                                 tr("插件“%1”不在用户插件目录中，无法卸载。").arg(item->title()));
+            showWarningDialog(this, tr("无法卸载"),
+                              tr("插件“%1”不在用户插件目录中，无法卸载。").arg(item->title()));
             return;
         }
     }
@@ -1087,8 +1135,8 @@ void MainWindow::uninstallPlugin(const QString &pluginId)
         const QString canonicalTarget = QFileInfo(target).canonicalFilePath();
         if (canonicalTarget.isEmpty()
                 || !canonicalTarget.startsWith(userRoot + QDir::separator())) {
-            QMessageBox::warning(this, tr("无法卸载"),
-                                 tr("插件目录不在用户插件目录中，无法卸载：%1").arg(target));
+            showWarningDialog(this, tr("无法卸载"),
+                              tr("插件目录不在用户插件目录中，无法卸载：%1").arg(target));
             return;
         }
         if (!QDir(target).removeRecursively()) {
@@ -1105,8 +1153,8 @@ void MainWindow::uninstallPlugin(const QString &pluginId)
     m_model->reload();
 
     if (!failedTarget.isEmpty()) {
-        QMessageBox::warning(this, tr("卸载插件失败"),
-                             tr("无法删除插件目录：%1").arg(failedTarget));
+        showWarningDialog(this, tr("卸载插件失败"),
+                          tr("无法删除插件目录：%1").arg(failedTarget));
     }
     qInfo() << "uninstalled plugins" << pluginIds;
 }

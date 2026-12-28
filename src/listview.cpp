@@ -21,18 +21,18 @@
 #include <QGestureEvent>
 
 ListView::ListView(QWidget *parent)
-    : QListView(parent)
+    : DListView(parent)
     , m_mousePressed(false)
     , m_mimeData(nullptr)
 {
     setAutoFillBackground(false);
     viewport()->setAutoFillBackground(false);
 
-    setSelectionMode(QListView::SingleSelection);
+    setSelectionMode(DListView::SingleSelection);
     setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     setFrameShape(QFrame::NoFrame);
-    setVerticalScrollMode(QListView::ScrollPerPixel);
+    setVerticalScrollMode(DListView::ScrollPerPixel);
 
     setMouseTracking(true);
     viewport()->setMouseTracking(true);
@@ -50,7 +50,7 @@ void ListView::keyPressEvent(QKeyEvent *event)
             targetIndex = model()->index(model()->rowCount() - 1, 0);
         }
         setCurrentIndex(targetIndex);
-        QListView::scrollTo(targetIndex);
+        DListView::scrollTo(targetIndex);
     }
     break;
     case Qt::Key_Down: {
@@ -60,11 +60,11 @@ void ListView::keyPressEvent(QKeyEvent *event)
             targetIndex = model()->index(0, 0);
         }
         setCurrentIndex(targetIndex);
-        QListView::scrollTo(targetIndex);
+        DListView::scrollTo(targetIndex);
     }
     break;
     default:
-        QListView::keyPressEvent(event);
+        DListView::keyPressEvent(event);
         break;
     }
 }
@@ -82,7 +82,7 @@ void ListView::mouseMoveEvent(QMouseEvent *event)
         Q_EMIT dragStarted(m_dragCandidate);
     }
 
-    QListView::mouseMoveEvent(event);
+    DListView::mouseMoveEvent(event);
 }
 
 void ListView::showEvent(QShowEvent *event)
@@ -93,7 +93,7 @@ void ListView::showEvent(QShowEvent *event)
         setCurrentIndex(model()->index(0, 0));
     });
 
-    return QListView::showEvent(event);
+    return DListView::showEvent(event);
 }
 
 void ListView::scrollTo(const QModelIndex &index, QAbstractItemView::ScrollHint hint)
@@ -163,7 +163,7 @@ bool ListView::CreateAnimation(int idx)
 
 void ListView::mousePressEvent(QMouseEvent *event)
 {
-    QListView::mousePressEvent(event);
+    DListView::mousePressEvent(event);
 
     if (event->button() == Qt::LeftButton) {
         const QModelIndex idx = indexAt(event->pos());
@@ -178,7 +178,7 @@ void ListView::mousePressEvent(QMouseEvent *event)
 
 void ListView::mouseReleaseEvent(QMouseEvent *event)
 {
-    QListView::mouseReleaseEvent(event);
+    DListView::mouseReleaseEvent(event);
     if (m_dragging) {
         // 兜底：若全局区域监听不可用，仍可用释放时的全局坐标放置
         Q_EMIT dragReleased(QCursor::pos());
@@ -188,7 +188,7 @@ void ListView::mouseReleaseEvent(QMouseEvent *event)
 
 void ListView::mouseDoubleClickEvent(QMouseEvent *event)
 {
-    QListView::mouseDoubleClickEvent(event);
+    DListView::mouseDoubleClickEvent(event);
     resetReadyDragState();
 }
 
@@ -211,7 +211,7 @@ void ListView::changeEvent(QEvent *event)
         }
         scheduleDelayedItemsLayout();
     }
-    return QListView::changeEvent(event);
+    return DListView::changeEvent(event);
 }
 
 bool ListView::event(QEvent *event)
@@ -225,5 +225,5 @@ bool ListView::event(QEvent *event)
             }
         }
     }
-    return QListView::event(event);
+    return DListView::event(event);
 }

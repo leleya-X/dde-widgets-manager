@@ -14,8 +14,8 @@
 
 DWIDGET_USE_NAMESPACE
 
-ItemDelegate::ItemDelegate(QObject *parent)
-    : QStyledItemDelegate(parent)
+ItemDelegate::ItemDelegate(QAbstractItemView *parent)
+    : DStyledItemDelegate(parent)
 {
 
 }
