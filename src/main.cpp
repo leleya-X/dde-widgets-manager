@@ -12,6 +12,7 @@
 #include <QCommandLineParser>
 #include <QDBusConnection>
 #include <QDBusInterface>
+#include <QIcon>
 #include <QTimer>
 #include <unistd.h>
 
@@ -29,6 +30,7 @@ int main(int argc, char *argv[])
     app->setApplicationName("dde-plugin-manager");
     app->setApplicationDisplayName("DDE Widget Manager");
     app->setApplicationVersion("2.0.0");
+    app->setWindowIcon(QIcon::fromTheme(QStringLiteral("dde-widgets-manager")));
 
     QCommandLineOption hiddenOption("hidden", "start without showing the panel");
     QCommandLineOption editOption("edit", "enter desktop widget edit mode");

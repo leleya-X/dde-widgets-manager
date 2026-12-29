@@ -25,6 +25,9 @@ install: build
 		$(PKGDIR)/usr/share/dde-shell/org.deepin.ds.widgetshost/metadata.json
 	install -d $(PKGDIR)/usr/share/applications
 	install -m 644 debian/dde-plugin-manager.desktop $(PKGDIR)/usr/share/applications/dde-plugin-manager.desktop
+	install -d $(PKGDIR)/usr/share/icons/hicolor/scalable/apps
+	install -m 644 icons/dde-widgets-manager.svg \
+		$(PKGDIR)/usr/share/icons/hicolor/scalable/apps/
 	install -d $(PKGDIR)/etc/xdg/autostart
 	install -m 644 debian/org.example.pluginmanager-autostart.desktop $(PKGDIR)/etc/xdg/autostart/dde-plugin-manager-autostart.desktop
 	install -d $(PKGDIR)/usr/share/doc/$(PKG)

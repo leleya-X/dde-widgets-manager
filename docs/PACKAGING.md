@@ -14,6 +14,7 @@
 - 安装内容：
   - `/usr/bin/dde-plugin-manager`
   - `/usr/share/applications/dde-plugin-manager.desktop`（Exec=/usr/bin/dde-plugin-manager）
+  - `/usr/share/icons/hicolor/scalable/apps/dde-widgets-manager.svg`
   - `/etc/xdg/autostart/dde-plugin-manager-autostart.desktop`（Exec=... --hidden）
   - `/usr/share/doc/dde-widgets-manager/`
   - `/usr/share/deepin-manual/manual-assets/application/dde-plugin-manager/`
