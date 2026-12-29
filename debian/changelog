@@ -1,5 +1,6 @@
-dde-plugin-manager (2.0.0) unstable; urgency=medium
+dde-widgets-manager (2.0.0) unstable; urgency=medium
 
+  * Rename the Debian package from dde-plugin-manager to dde-widgets-manager.
   * Release 2.0.0.
 
  -- Deepin Plugin Research Contributors <lux1122@localhost>  Tue, 29 Dec 2026 11:04:11 +0800

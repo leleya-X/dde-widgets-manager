@@ -390,13 +390,13 @@ tar -czf my-widget.tar.gz org.example.mywidget/
 | 用户插件目录 | `~/.local/share/dde-shell/<插件Id>/` |
 | 系统插件目录 | `/usr/share/dde-shell/<插件Id>/` |
 | 实例状态文件 | `~/.config/dde-plugin-manager/instances/<uuid>.json` |
-| 管理器帮助文档 | `/usr/share/doc/dde-plugin-manager/HELP.md` |
+| 管理器帮助文档 | `/usr/share/doc/dde-widgets-manager/HELP.md` |
 | Deepin 帮助手册 | `/usr/share/deepin-manual/manual-assets/application/dde-plugin-manager/plugin-manager/zh_CN/` |
 | 小U同学系统默认技能 | `/usr/lib/uos-ai-assistant/skills-default/dde-plugin-creator/` |
 | 小U同学用户级技能（可选覆盖） | `~/.uos-ai/skills/dde-plugin-creator/` |
 
 ## 参考
 
-- 小组件管理器帮助：`/usr/share/doc/dde-plugin-manager/HELP.md`
+- 小组件管理器帮助：`/usr/share/doc/dde-widgets-manager/HELP.md`
 - 示例源码仓库中的 `README.md`、`HELP.md`、`docs/PACKAGING.md`
 - Deepin 帮助查看器：`deepin-manual`

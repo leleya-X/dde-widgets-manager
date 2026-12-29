@@ -13,7 +13,7 @@
 
 ### 随小组件管理器 deb 包安装（推荐）
 
-`dde-plugin-manager` 的 deb 包会把技能安装到小U同学的**系统默认技能目录**：
+`dde-widgets-manager` 的 deb 包会把技能安装到小U同学的**系统默认技能目录**：
 
 ```
 /usr/lib/uos-ai-assistant/skills-default/dde-plugin-creator/

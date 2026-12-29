@@ -4,7 +4,7 @@
 
 ```bash
 ./scripts/build-deb.sh
-# 输出: dist/dde-plugin-manager_<version>_<arch>.deb
+# 输出: dist/dde-widgets-manager_<version>_<arch>.deb
 ```
 
 - `debian/rules`：无 debhelper 依赖，直接 cmake 构建并安装到 staging
@@ -15,7 +15,7 @@
   - `/usr/bin/dde-plugin-manager`
   - `/usr/share/applications/dde-plugin-manager.desktop`（Exec=/usr/bin/dde-plugin-manager）
   - `/etc/xdg/autostart/dde-plugin-manager-autostart.desktop`（Exec=... --hidden）
-  - `/usr/share/doc/dde-plugin-manager/`
+  - `/usr/share/doc/dde-widgets-manager/`
   - `/usr/share/deepin-manual/manual-assets/application/dde-plugin-manager/`
     （Deepin 帮助格式的《小组件管理器》手册）
   - `/usr/lib/uos-ai-assistant/skills-default/dde-plugin-creator/`

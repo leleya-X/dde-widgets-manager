@@ -2,6 +2,6 @@ applets.json
 __pycache__/
 build/
 dist/
-debian/dde-plugin-manager/
+debian/dde-widgets-manager/
 debian/files
 src/*.autogen

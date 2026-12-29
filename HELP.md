@@ -12,7 +12,7 @@
 管理器以 deb 包分发：
 
 ```bash
-sudo dpkg -i dde-plugin-manager_<版本>_<架构>.deb
+sudo dpkg -i dde-widgets-manager_<版本>_<架构>.deb
 ```
 
 安装后程序位于 `/usr/bin/dde-plugin-manager`。常用打开方式：

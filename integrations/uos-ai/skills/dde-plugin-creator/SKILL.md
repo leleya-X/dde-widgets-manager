@@ -104,5 +104,5 @@ tar -czf org.example.weather-1.0.tar.gz -C ./widgets org.example.weather
 
 - `references/DDE桌面小组件插件快速创建指南.md`：完整字段、QML 实例协议、设置页、预览、打包、
   常见错误和示例插件说明。
-- 系统文档：`/usr/share/doc/dde-plugin-manager/HELP.md`
+- 系统文档：`/usr/share/doc/dde-widgets-manager/HELP.md`
 - 示例插件：`org.example.dtkwidget`（时钟）、`org.example.dtkcontrols`（控件演示）

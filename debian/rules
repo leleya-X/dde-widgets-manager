@@ -1,6 +1,6 @@
 #!/usr/bin/make -f
 # 基于 CMake 的最小 deb 构建规则（不依赖 debhelper）
-PKG := dde-plugin-manager
+PKG := dde-widgets-manager
 VERSION := $(shell dpkg-parsechangelog -S Version)
 ARCH := $(shell dpkg-architecture -qDEB_HOST_ARCH)
 MULTIARCH := $(shell dpkg-architecture -qDEB_HOST_MULTIARCH)

@@ -1,11 +1,11 @@
-# dde-plugin-manager
+# dde-widgets-manager
 
 基于 **dde-clipboard 项目源码改造** 的 DDE 桌面小组件管理器（C++/DTK Widgets）。
 前端完全复用剪切板的 MainWindow / ListView / ItemDelegate / ItemWidget / TipsWidget /
 IconButton 源码与交互，只把卡片内容换成**桌面插件预览图**与插件条目；**不管理 dde-shell 系统 applet**。
 
 完整的用户操作与插件构建帮助见 [HELP.md](HELP.md)；deb 安装后在
-`/usr/share/doc/dde-plugin-manager/HELP.md`，插件安装包内也附带同一份帮助。
+`/usr/share/doc/dde-widgets-manager/HELP.md`，插件安装包内也附带同一份帮助。
 
 管理器还提供 Deepin 帮助格式的《小组件管理器》手册，源文件在 `manual/` 下，
 安装后位于 `/usr/share/deepin-manual/manual-assets/application/dde-plugin-manager/`；
@@ -205,7 +205,7 @@ libdde-shell-dev libdfm-extension-dev libgio-qt-dev extra-cmake-modules cmake pk
 # 开发构建并运行
 ./scripts/run-demo.sh
 
-# 打包 deb（输出 dist/dde-plugin-manager_<ver>_<arch>.deb）
+# 打包 deb（输出 dist/dde-widgets-manager_<ver>_<arch>.deb）
 ./scripts/build-deb.sh
 ```
 

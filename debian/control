@@ -1,4 +1,4 @@
-Source: dde-plugin-manager
+Source: dde-widgets-manager
 Section: utils
 Priority: optional
 Maintainer: Deepin Plugin Research Contributors <lux1122@localhost>
@@ -6,11 +6,13 @@ Build-Depends: cmake, extra-cmake-modules, libdde-shell-dev, libdfm-extension-de
 Rules-Requires-Root: no
 Standards-Version: 4.6.2
 
-Package: dde-plugin-manager
+Package: dde-widgets-manager
 Architecture: any
 Depends: libdde-shell (>= 6.0), dde-shell, libdfm-extension, libdtk6widget, libdtk6gui, libdtk6core, libqt6widgets6, libqt6gui6, libqt6core6, libqt6dbus6, libqt6qml6, libqt6quick6, libqt6waylandclient6, unzip, dde-file-manager
 Recommends: deepin-manual
 Suggests: uos-ai
+Conflicts: dde-plugin-manager
+Replaces: dde-plugin-manager
 Description: DDE widget manager for dde-shell applets
  A C++/DTK Widgets application forked from dde-clipboard: the original
  clipboard front-end (MainWindow, ListView, ItemDelegate, ItemWidget,
