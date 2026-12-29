@@ -1,3 +1,9 @@
+dde-plugin-manager (2.0.0) unstable; urgency=medium
+
+  * Release 2.0.0.
+
+ -- Deepin Plugin Research Contributors <lux1122@localhost>  Tue, 29 Dec 2026 11:04:11 +0800
+
 dde-plugin-manager (1.0.12) unstable; urgency=medium
 
   * Move widget rendering into a resident dde-shell host plugin loaded by
